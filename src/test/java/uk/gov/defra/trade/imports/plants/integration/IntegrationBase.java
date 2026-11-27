@@ -9,6 +9,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTe
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.bson.Document;
 import org.junit.jupiter.api.AfterEach;
 import org.mockserver.client.MockServerClient;
 import org.slf4j.Logger;
@@ -52,7 +53,7 @@ abstract class IntegrationBase {
   protected MongoTemplate mongoTemplate;
 
   @Autowired
-  private ObjectMapper objectMapper;
+  protected ObjectMapper objectMapper;
 
   @Value("${cdp.tracing.header-name}")
   private String traceIdHeader;
@@ -108,11 +109,16 @@ abstract class IntegrationBase {
   }
 
   NotificationAggregate createNewNotification(String traceId) throws Exception {
+    return createNewNotification(traceId, List.of());
+  }
+
+  NotificationAggregate createNewNotification(String traceId, List<Document> fulfilments)
+      throws Exception {
     MvcResult result = mockMvc.perform(withOrganisation(post("/notifications"), ORGANISATION_ID)
             .header(traceIdHeader, traceId)
             .contentType(MediaType.APPLICATION_JSON)
             .content(objectMapper.writeValueAsString(
-                SaveNotificationDto.of(NotificationDto.builder().build()))))
+                SaveNotificationDto.of(NotificationDto.builder().fulfilments(fulfilments).build()))))
         .andExpect(status().isOk())
         .andReturn();
     return objectMapper.readValue(

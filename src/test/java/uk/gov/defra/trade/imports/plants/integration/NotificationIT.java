@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import org.bson.Document;
@@ -37,6 +36,7 @@ class NotificationIT extends IntegrationBase {
 
     private static final String ORGANISATION_ID = TraderOrganisationTestSupport.ORGANISATION_ID;
     private static final String OTHER_ORGANISATION_ID = TraderOrganisationTestSupport.OTHER_ORGANISATION_ID;
+    private static final String TRACE_ID = "notification-it";
 
     private static final String UTC_INSTANT =
         "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z";
@@ -47,30 +47,15 @@ class NotificationIT extends IntegrationBase {
     @Autowired
     private AuditRepository auditRepository;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
     @BeforeEach
     void cleanDatabase() {
         notificationRepository.deleteAll();
         auditRepository.deleteAll();
     }
 
-    private NotificationAggregate createDraft(List<Document> fulfilments) throws Exception {
-        MvcResult result = mockMvc.perform(post("/notifications")
-                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(SaveNotificationDto.of(
-                    NotificationDto.builder().fulfilments(fulfilments).build()))))
-            .andExpect(status().isOk())
-            .andReturn();
-        return objectMapper.readValue(
-            result.getResponse().getContentAsString(), NotificationAggregate.class);
-    }
-
     @Test
     void post_shouldPersistADraftWithAGeneratedPlantsReferenceNumber() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
 
         assertThat(created.getReferenceNumber()).matches(ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN);
         assertThat(created.getStatus()).isEqualTo(NotificationStatus.DRAFT);
@@ -87,7 +72,7 @@ class NotificationIT extends IntegrationBase {
             new Document("obligationId", "transport")
                 .append("answers", new Document("portOfEntry", "Dover")));
 
-        NotificationAggregate created = createDraft(payload);
+        NotificationAggregate created = createNewNotification(TRACE_ID, payload);
 
         mockMvc.perform(get("/notifications/{referenceNumber}/fulfilments", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
@@ -102,7 +87,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void put_shouldReturn409_whenTheConcurrencyTokenIsStale() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(put("/notifications/{referenceNumber}", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +112,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void amendThenCancel_shouldRestoreTheSubmittedFulfilments() throws Exception {
-        NotificationAggregate created = createDraft(List.of(new Document("k", "submitted")));
+        NotificationAggregate created = createNewNotification(TRACE_ID, List.of(new Document("k", "submitted")));
         String reference = created.getReferenceNumber();
         mockMvc.perform(post("/notifications/{referenceNumber}/submit", reference)
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)).andExpect(status().isOk());
@@ -165,7 +150,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void copy_shouldProduceAFreshDraftWithItsOwnReferenceNumber() throws Exception {
-        NotificationAggregate created = createDraft(List.of(new Document("k", "v")));
+        NotificationAggregate created = createNewNotification(TRACE_ID, List.of(new Document("k", "v")));
 
         MvcResult result = mockMvc.perform(post("/notifications/{referenceNumber}/copy", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
@@ -185,7 +170,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void list_shouldCarryTheSubmissionTimestampOnceTheNotificationIsSubmitted() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(get("/notifications")
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
             .andExpect(status().isOk())
@@ -250,7 +235,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void softDelete_shouldRemoveTheNotificationFromTheDashboardList() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(get("/notifications")
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
             .andExpect(jsonPath("$.totalElements").value(1));
@@ -270,7 +255,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void delete_shouldRemoveTheNotificationAndWriteASuccessAuditRecord() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -293,7 +278,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void delete_shouldDeleteNothingAndAuditFailure_whenAReferenceIsMissing() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -330,7 +315,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void organisationScope_list_shouldExcludeOtherOrganisationsNotifications() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(post("/notifications/{referenceNumber}/submit", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
             .andExpect(status().isOk());
@@ -343,7 +328,7 @@ class NotificationIT extends IntegrationBase {
 
     @Test
     void fulfilments_shouldReturn403_forAnotherOrganisation() throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(post("/notifications/{referenceNumber}/submit", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
             .andExpect(status().isOk());
@@ -356,7 +341,7 @@ class NotificationIT extends IntegrationBase {
     @ParameterizedTest
     @MethodSource("crossOrganisationWriteRoutes")
     void writes_shouldReturn404_forAnotherOrganisation(String routeTemplate) throws Exception {
-        NotificationAggregate created = createDraft(List.of());
+        NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(post("/notifications/{referenceNumber}/submit", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
             .andExpect(status().isOk());
