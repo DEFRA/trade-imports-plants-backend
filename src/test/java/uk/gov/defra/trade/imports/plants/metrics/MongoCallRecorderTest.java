@@ -7,6 +7,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValu
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.mongodb;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -205,10 +206,6 @@ class MongoCallRecorderTest {
               writeConcernError: {code: 64, codeName: "WriteConcernFailed"}}
             """,
             "writeErrors [121]; writeConcernError 64 WriteConcernFailed"));
-  }
-
-  private static ExternalCall mongodb(String operation) {
-    return new ExternalCall(Dependency.MONGODB, operation);
   }
 
   private static CommandSucceededEvent succeeded(String commandName, long elapsedMillis) {

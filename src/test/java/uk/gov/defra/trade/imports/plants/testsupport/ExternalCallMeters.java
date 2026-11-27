@@ -10,10 +10,14 @@ import uk.gov.defra.trade.imports.plants.metrics.ExternalCall;
 
 public final class ExternalCallMeters {
 
-  public static final ExternalCall MONGODB_INSERT = new ExternalCall(Dependency.MONGODB, "insert");
-  public static final ExternalCall MONGODB_FIND = new ExternalCall(Dependency.MONGODB, "find");
+  public static final ExternalCall MONGODB_INSERT = mongodb("insert");
+  public static final ExternalCall MONGODB_FIND = mongodb("find");
 
   private ExternalCallMeters() {}
+
+  public static ExternalCall mongodb(String operation) {
+    return new ExternalCall(Dependency.MONGODB, operation);
+  }
 
   public static long durationSampleCount(MeterRegistry registry, ExternalCall call) {
     return duration(registry, call).map(Timer::count).orElse(0L);
