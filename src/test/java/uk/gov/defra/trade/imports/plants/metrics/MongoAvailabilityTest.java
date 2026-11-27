@@ -151,6 +151,25 @@ class MongoAvailabilityTest {
   }
 
   @Test
+  void clusterDescriptionChanged_shouldWarnOnceNamingTheConnectedServersWithNoFailure_whenEveryServerIsASecondary() {
+    report(availability, primary(FIRST), primary(SECOND));
+
+    List<ILoggingEvent> lines =
+        loggedBy(
+            MongoAvailability.class,
+            () -> report(availability, secondary(FIRST), secondary(SECOND)));
+
+    assertThat(availability.state()).isEqualTo(Availability.UNAVAILABLE);
+    ILoggingEvent line =
+        assertOneLine(
+            lines,
+            Level.WARN,
+            "MongoDB is unavailable, no server accepts writes: connected servers"
+                + " [mongo-1:27017, mongo-2:27017], failed servers []");
+    assertThat(line.getThrowableProxy()).isNull();
+  }
+
+  @Test
   void clusterDescriptionChanged_shouldLogOnceAtInfo_whenTheDatabaseBecomesAvailable() {
     List<ILoggingEvent> lines =
         loggedBy(
