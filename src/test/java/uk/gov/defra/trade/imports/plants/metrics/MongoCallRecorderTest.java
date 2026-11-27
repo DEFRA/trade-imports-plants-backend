@@ -119,6 +119,29 @@ class MongoCallRecorderTest {
     assertThat(failureTotal(meterRegistry, mongodb("insert"))).isZero();
   }
 
+  @Test
+  void commandFailed_shouldRecordAFailureAndLogIt_whenTheServerRejectsTheCommand() {
+    MongoCommandException validationFailure =
+        new MongoCommandException(
+            BsonDocument.parse(
+                """
+                {ok: 0, code: 121, codeName: "DocumentValidationFailure",
+                  errmsg: "Document failed validation"}
+                """),
+            new ServerAddress());
+
+    List<ILoggingEvent> lines =
+        loggedBy(
+            ExternalCallRecorder.class,
+            () -> listener.commandFailed(failed("insert", 2, validationFailure)));
+
+    assertThat(failureTotal(meterRegistry, mongodb("insert"))).isEqualTo(1);
+    ILoggingEvent line =
+        assertOneLine(lines, Level.WARN, "External call mongodb/insert failure in 2 ms");
+    assertThat(keyValues(line))
+        .containsEntry("error.type", "com.mongodb.MongoCommandException");
+  }
+
   @ParameterizedTest
   @MethodSource("repliesReportingWriteErrors")
   void commandSucceeded_shouldRecordAFailure_whenTheReplyReportsAWriteError(
