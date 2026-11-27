@@ -83,12 +83,6 @@ abstract class IntegrationBase {
     registry.add("spring.data.mongodb.ssl.enabled", () -> "false");
   }
 
-  /**
-   * The main MockServerClient to be used for stubbing out the requests that we need to be
-   * verifiable.
-   *
-   * @return the MockServerClient to be used for stubbing out external services.
-   */
   MockServerClient usingStub() {
     if (mockServerClient == null) {
       mockServerClient = new MockServerClient(MOCK_SERVER_CONTAINER.getHost(),
