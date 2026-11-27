@@ -13,6 +13,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.f
 
 import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.function.Predicate;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
@@ -73,7 +74,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
       createNewNotification("trace-from-the-caller");
     }
 
-    JsonNode insert = consoleLineWithAction("mongodb/insert", console);
+    JsonNode insert = console.firstJsonLine(withAction("mongodb/insert"));
 
     assertThat(insert.path(MDC_TRACE_ID).asText()).isEqualTo("trace-from-the-caller");
     assertThat(insert.path("event").path("category").asText()).isEqualTo("external-call");
@@ -88,7 +89,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
       assertThatExceptionOfType(DataAccessException.class).isThrownBy(this::runFailingFind);
     }
 
-    JsonNode failedFind = consoleLineWithAction("mongodb/find", console);
+    JsonNode failedFind = console.firstJsonLine(withAction("mongodb/find"));
 
     assertThat(failedFind.path("event").path("outcome").asText()).isEqualTo("failure");
     assertThat(failedFind.path("error.type").asText())
@@ -102,10 +103,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
         "{find: '" + SCRATCH_COLLECTION + "', filter: {$notAnOperator: 1}}");
   }
 
-  private static JsonNode consoleLineWithAction(String action, CapturedConsole console) {
-    return console.jsonLines().stream()
-        .filter(line -> action.equals(line.path("event").path("action").asText()))
-        .findFirst()
-        .orElseThrow(() -> new AssertionError("No console line has event.action " + action));
+  private static Predicate<JsonNode> withAction(String action) {
+    return line -> action.equals(line.path("event").path("action").asText());
   }
 }

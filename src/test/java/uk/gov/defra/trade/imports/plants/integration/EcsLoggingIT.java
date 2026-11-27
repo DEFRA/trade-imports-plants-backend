@@ -23,7 +23,7 @@ class EcsLoggingIT extends IntegrationBase {
           .andExpect(status().isNotFound());
     }
 
-    JsonNode logJson = requestLogLine(console);
+    JsonNode logJson = console.firstJsonLine(EcsLoggingIT::isRequestLine);
 
     assertThat(logJson.has("@timestamp")).isTrue();
     assertThat(logJson.has("log.level")).isTrue();
@@ -48,7 +48,8 @@ class EcsLoggingIT extends IntegrationBase {
       webLogger.setLevel(configuredLevel);
     }
 
-    assertThat(requestLogLine(console).get("url.full").asText()).contains("/actuator/info");
+    assertThat(console.firstJsonLine(EcsLoggingIT::isRequestLine).get("url.full").asText())
+        .contains("/actuator/info");
     assertThat(console.jsonLines())
         .noneMatch(
             line -> line.has("url.full") && line.get("url.full").asText().contains("/health"));
@@ -61,13 +62,10 @@ class EcsLoggingIT extends IntegrationBase {
       mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound());
     }
 
-    assertThat(requestLogLine(console).has(MDC_TRACE_ID)).isFalse();
+    assertThat(console.firstJsonLine(EcsLoggingIT::isRequestLine).has(MDC_TRACE_ID)).isFalse();
   }
 
-  private static JsonNode requestLogLine(CapturedConsole console) {
-    return console.jsonLines().stream()
-        .filter(line -> line.has("url.full"))
-        .findFirst()
-        .orElseThrow(() -> new AssertionError("No console line has url.full"));
+  private static boolean isRequestLine(JsonNode line) {
+    return line.has("url.full");
   }
 }

@@ -10,7 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -65,10 +65,10 @@ class EmfMeterRegistryIT extends IntegrationBase {
       await()
           .atMost(Duration.ofSeconds(10))
           .pollInterval(Duration.ofSeconds(1))
-          .until(() -> emfDocumentFor("external.call.duration", console).isPresent());
+          .untilAsserted(() -> console.firstJsonLine(isEmfDocumentForCallDuration()));
     }
 
-    JsonNode document = emfDocumentFor("external.call.duration", console).orElseThrow();
+    JsonNode document = console.firstJsonLine(isEmfDocumentForCallDuration());
     assertThat(namespaceOf(document)).isEqualTo("trade-imports-plants-backend");
     assertThat(document.path("dependency").asText()).isEqualTo("mongodb");
   }
@@ -87,9 +87,7 @@ class EmfMeterRegistryIT extends IntegrationBase {
     assertThat(meterRegistry.find(name).meter()).isNull();
   }
 
-  private static Optional<JsonNode> emfDocumentFor(String metricName, CapturedConsole console) {
-    return console.jsonLines().stream()
-        .filter(line -> isDocumentFor(line, metricName))
-        .findFirst();
+  private static Predicate<JsonNode> isEmfDocumentForCallDuration() {
+    return line -> isDocumentFor(line, "external.call.duration");
   }
 }
