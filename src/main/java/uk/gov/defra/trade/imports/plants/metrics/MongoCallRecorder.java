@@ -26,24 +26,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class MongoCallRecorder implements CommandListener {
 
-  private static final Set<String> KNOWN_COMMANDS =
-      Set.of(
-          "find",
-          "getMore",
-          "insert",
-          "update",
-          "delete",
-          "findAndModify",
-          "aggregate",
-          "count",
-          "distinct",
-          "createIndexes",
-          "listIndexes",
-          "dropIndexes",
-          "listCollections",
-          "commitTransaction",
-          "abortTransaction");
-
   private final ExternalCallRecorder externalCallRecorder;
 
   @Override
@@ -107,6 +89,23 @@ public class MongoCallRecorder implements CommandListener {
   }
 
   private static ExternalCall callOf(String commandName) {
-    return ExternalCall.of(Dependency.MONGODB, commandName, KNOWN_COMMANDS);
+    Set<String> knownCommands =
+        Set.of(
+            "find",
+            "getMore",
+            "insert",
+            "update",
+            "delete",
+            "findAndModify",
+            "aggregate",
+            "count",
+            "distinct",
+            "createIndexes",
+            "listIndexes",
+            "dropIndexes",
+            "listCollections",
+            "commitTransaction",
+            "abortTransaction");
+    return ExternalCall.of(Dependency.MONGODB, commandName, knownCommands);
   }
 }
