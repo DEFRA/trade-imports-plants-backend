@@ -38,6 +38,9 @@ import software.amazon.cloudwatchlogs.emf.model.Unit;
 @Slf4j
 public class EmfMeterRegistry extends StepMeterRegistry {
 
+  private static final TimeUnit RECORDED_TIMER_UNIT = TimeUnit.MILLISECONDS;
+  private static final Unit PUBLISHED_TIMER_UNIT = Unit.MILLISECONDS;
+
   private final Duration step;
   private final String namespace;
   private final Supplier<MetricsLogger> metricsLoggers;
@@ -79,7 +82,7 @@ public class EmfMeterRegistry extends StepMeterRegistry {
 
   @Override
   protected TimeUnit getBaseTimeUnit() {
-    return TimeUnit.MILLISECONDS;
+    return RECORDED_TIMER_UNIT;
   }
 
   @Override
@@ -127,7 +130,7 @@ public class EmfMeterRegistry extends StepMeterRegistry {
   private Readings readingsOf(Meter meter) {
     return switch (meter) {
       case ValueRecordingTimer timer ->
-          new Readings(timer.recordedValues().takeAll(), unitOf(getBaseTimeUnit()));
+          new Readings(timer.recordedValues().takeAll(), PUBLISHED_TIMER_UNIT);
       case ValueRecordingDistributionSummary summary ->
           new Readings(summary.recordedAmounts().takeAll(), unitOf(summary.getId(), Unit.COUNT));
       case Counter counter -> new Readings(List.of(counter.count()), Unit.COUNT);
@@ -143,13 +146,6 @@ public class EmfMeterRegistry extends StepMeterRegistry {
       return withoutBaseUnit;
     }
     return BaseUnits.BYTES.equals(baseUnit) ? Unit.BYTES : Unit.NONE;
-  }
-
-  private static Unit unitOf(TimeUnit timeUnit) {
-    return switch (timeUnit) {
-      case MILLISECONDS -> Unit.MILLISECONDS;
-      default -> throw new IllegalStateException("No EMF unit for " + timeUnit);
-    };
   }
 
   private static List<Double> finiteValueOf(Gauge gauge) {
