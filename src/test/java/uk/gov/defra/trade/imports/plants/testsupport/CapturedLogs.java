@@ -60,10 +60,6 @@ public final class CapturedLogs {
     return lines.stream().map(ILoggingEvent::getFormattedMessage).toList();
   }
 
-  public static List<String> messagesAt(Level level, List<ILoggingEvent> lines) {
-    return messagesOf(lines.stream().filter(line -> line.getLevel() == level).toList());
-  }
-
   public static Map<String, Object> keyValues(ILoggingEvent event) {
     Map<String, Object> keyValues = new LinkedHashMap<>();
     List<KeyValuePair> pairs = event.getKeyValuePairs();
