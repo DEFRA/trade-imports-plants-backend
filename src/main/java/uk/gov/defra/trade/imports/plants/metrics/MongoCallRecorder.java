@@ -6,9 +6,14 @@ import com.mongodb.event.CommandFailedEvent;
 import com.mongodb.event.CommandListener;
 import com.mongodb.event.CommandSucceededEvent;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
+import org.bson.BsonDocument;
+import org.bson.BsonValue;
 import org.springframework.stereotype.Component;
 
 /**
@@ -45,9 +50,11 @@ public class MongoCallRecorder implements CommandListener {
   public void commandSucceeded(CommandSucceededEvent event) {
     ExternalCall call = callOf(event.getCommandName());
     Duration elapsed = Duration.ofNanos(event.getElapsedTime(TimeUnit.NANOSECONDS));
-    MongoReplyWriteException.reportedBy(event.getResponse())
+    writeFailuresReportedBy(event.getResponse())
         .ifPresentOrElse(
-            writeFailure -> externalCallRecorder.recordFailure(call, elapsed, writeFailure),
+            writeFailures ->
+                externalCallRecorder.recordFailure(
+                    call, elapsed, new MongoReplyWriteException(writeFailures)),
             () -> externalCallRecorder.recordSuccess(call, elapsed));
   }
 
@@ -62,7 +69,35 @@ public class MongoCallRecorder implements CommandListener {
     }
   }
 
-  static boolean isDuplicateKey(int errorCode) {
+  private static Optional<String> writeFailuresReportedBy(BsonDocument reply) {
+    List<String> writeFailures = new ArrayList<>();
+    BsonValue writeErrors = reply.get("writeErrors");
+    if (writeErrors != null && writeErrors.isArray()) {
+      List<String> labels =
+          writeErrors.asArray().stream()
+              .map(BsonValue::asDocument)
+              .filter(error -> !isDuplicateKey(error.getNumber("code").intValue()))
+              .map(MongoCallRecorder::errorCodeLabelOf)
+              .toList();
+      if (!labels.isEmpty()) {
+        writeFailures.add("writeErrors " + labels);
+      }
+    }
+    if (reply.isDocument("writeConcernError")) {
+      writeFailures.add(
+          "writeConcernError " + errorCodeLabelOf(reply.getDocument("writeConcernError")));
+    }
+    return writeFailures.isEmpty()
+        ? Optional.empty()
+        : Optional.of(String.join("; ", writeFailures));
+  }
+
+  private static String errorCodeLabelOf(BsonDocument error) {
+    String code = String.valueOf(error.getNumber("code").intValue());
+    return error.isString("codeName") ? code + " " + error.getString("codeName").getValue() : code;
+  }
+
+  private static boolean isDuplicateKey(int errorCode) {
     return ErrorCategory.fromErrorCode(errorCode) == ErrorCategory.DUPLICATE_KEY;
   }
 
