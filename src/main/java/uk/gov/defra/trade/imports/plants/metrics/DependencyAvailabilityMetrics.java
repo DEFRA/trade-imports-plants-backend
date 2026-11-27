@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.plants.metrics;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -10,7 +11,7 @@ public class DependencyAvailabilityMetrics {
   DependencyAvailabilityMetrics(MeterRegistry meterRegistry, MongoAvailability mongoAvailability) {
     Gauge.builder(
             "external.dependency.available", () -> gaugeValueOf(mongoAvailability.state()))
-        .tag(ExternalCallRecorder.DEPENDENCY_TAG, Dependency.MONGODB.tagValue())
+        .tags(Tags.of(Dependency.MONGODB.tag()))
         .register(meterRegistry);
   }
 

@@ -22,8 +22,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ExternalCallRecorder {
 
-  static final String DEPENDENCY_TAG = "dependency";
-
   private final MeterRegistry meterRegistry;
 
   /**
@@ -62,7 +60,7 @@ public class ExternalCallRecorder {
   }
 
   private static Tags tagsOf(ExternalCall call) {
-    return Tags.of(DEPENDENCY_TAG, call.dependency().tagValue(), "operation", call.operation());
+    return Tags.of(call.dependency().tag()).and("operation", call.operation());
   }
 
   private static void logCall(
