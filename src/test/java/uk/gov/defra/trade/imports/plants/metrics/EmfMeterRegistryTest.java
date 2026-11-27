@@ -107,12 +107,11 @@ class EmfMeterRegistryTest {
   }
 
   @Test
-  void publish_shouldWriteAFiniteGaugeAndSkipANaNOne() {
+  void publish_shouldWriteAGaugesValue_whenItIsFinite() {
     AtomicInteger available = new AtomicInteger(1);
     Gauge.builder("external.dependency.available", available, AtomicInteger::get)
         .tag("dependency", "mongodb")
         .register(registry);
-    Gauge.builder("unknown.gauge", () -> Double.NaN).register(registry);
 
     registry.publish();
 
@@ -120,6 +119,14 @@ class EmfMeterRegistryTest {
             valuesOf(
                 onlyDocumentFor("external.dependency.available"), "external.dependency.available"))
         .containsExactly(1.0);
+  }
+
+  @Test
+  void publish_shouldSkipAGauge_whenItsValueIsNaN() {
+    Gauge.builder("unknown.gauge", () -> Double.NaN).register(registry);
+
+    registry.publish();
+
     assertThat(emf.documentsFor("unknown.gauge")).isEmpty();
   }
 
@@ -222,7 +229,16 @@ class EmfMeterRegistryTest {
   }
 
   @Test
-  void publish_shouldSkipLongTaskTimersFunctionCountersFunctionTimersAndTimeGauges() {
+  void publish_shouldSkipATimeGauge() {
+    TimeGauge.builder("process.uptime", () -> 5, TimeUnit.SECONDS).register(registry);
+
+    registry.publish();
+
+    assertThat(emf.documentsFor("process.uptime")).isEmpty();
+  }
+
+  @Test
+  void publish_shouldSkipLongTaskTimersFunctionCountersAndFunctionTimers() {
     LongTaskTimer.builder("long.task.timer").register(registry).start();
     FunctionCounter.builder("function.counter", new AtomicInteger(5), AtomicInteger::get)
         .register(registry);
@@ -233,7 +249,6 @@ class EmfMeterRegistryTest {
             AtomicInteger::get,
             TimeUnit.MILLISECONDS)
         .register(registry);
-    TimeGauge.builder("process.uptime", () -> 5, TimeUnit.SECONDS).register(registry);
     clock.add(STEP);
 
     registry.publish();
