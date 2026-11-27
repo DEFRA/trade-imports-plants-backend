@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_FIND;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_INSERT;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.baselineDurationSampleCount;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.baselineFailureTotal;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
 
@@ -32,7 +34,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
   @Test
   void createNotification_shouldRecordAMongodbInsert() throws Exception {
-    long before = durationSampleCount(meterRegistry, MONGODB_INSERT);
+    long before = baselineDurationSampleCount(meterRegistry, MONGODB_INSERT);
 
     createNewNotification("external-call-recorder-it");
 
@@ -41,7 +43,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
   @Test
   void find_shouldRecordAFailure_whenTheCommandFails() {
-    double before = failureTotal(meterRegistry, MONGODB_FIND);
+    double before = baselineFailureTotal(meterRegistry, MONGODB_FIND);
 
     assertThatExceptionOfType(DataAccessException.class).isThrownBy(this::runFailingFind);
 
