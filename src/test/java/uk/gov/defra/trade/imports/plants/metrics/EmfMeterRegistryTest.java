@@ -1,11 +1,14 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.dimensionSetsOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.namespaceOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.unitOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.valuesOf;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -200,6 +203,22 @@ class EmfMeterRegistryTest {
 
     assertThat(emf.documentsFor("bad.dimension")).isEmpty();
     assertThat(emf.documentsFor("service.create.time")).hasSize(1);
+  }
+
+  @Test
+  void publish_shouldLogTheMeterWithItsTagsAndTheCause_whenItCannotBePublished() {
+    Counter.builder("bad.dimension").tag("action", " ").register(registry).increment();
+    clock.add(STEP);
+
+    List<ILoggingEvent> lines = loggedBy(EmfMeterRegistry.class, Level.WARN, registry::publish);
+
+    assertThat(lines).hasSize(1);
+    ILoggingEvent line = lines.getFirst();
+    assertThat(line.getLevel()).isEqualTo(Level.WARN);
+    assertThat(line.getFormattedMessage())
+        .startsWith("Could not publish meter ")
+        .contains("bad.dimension", "action");
+    assertThat(line.getThrowableProxy()).isNotNull();
   }
 
   @Test
