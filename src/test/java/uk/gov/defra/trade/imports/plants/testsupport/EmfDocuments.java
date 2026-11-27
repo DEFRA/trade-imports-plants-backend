@@ -24,13 +24,14 @@ public final class EmfDocuments {
     List<List<String>> dimensionSets = new ArrayList<>();
     directiveOf(document)
         .path("Dimensions")
-        .forEach(
-            dimensionSet -> {
-              List<String> keys = new ArrayList<>();
-              dimensionSet.forEach(key -> keys.add(key.asText()));
-              dimensionSets.add(keys);
-            });
+        .forEach(dimensionSet -> dimensionSets.add(keysOf(dimensionSet)));
     return dimensionSets;
+  }
+
+  private static List<String> keysOf(JsonNode dimensionSet) {
+    List<String> keys = new ArrayList<>();
+    dimensionSet.forEach(key -> keys.add(key.asText()));
+    return keys;
   }
 
   public static List<Double> valuesOf(JsonNode document, String metricName) {
