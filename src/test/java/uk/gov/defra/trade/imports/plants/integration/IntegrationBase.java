@@ -25,8 +25,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.MockServerContainer;
-import org.testcontainers.containers.MongoDBContainer;
 import org.testcontainers.lifecycle.Startables;
+import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
@@ -63,7 +63,7 @@ abstract class IntegrationBase {
 
   static final DockerImageName MONGO_IMAGE = DockerImageName.parse("mongo:7.0");
 
-  static MongoDBContainer MONGO_CONTAINER = new MongoDBContainer(MONGO_IMAGE).withExposedPorts(27017);
+  static MongoDBContainer MONGO_CONTAINER = new MongoDBContainer(MONGO_IMAGE).withReplicaSet();
 
   static {
     Startables.deepStart(
