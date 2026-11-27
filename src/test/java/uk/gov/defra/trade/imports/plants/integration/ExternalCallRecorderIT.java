@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.plants.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_FIND;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_INSERT;
@@ -74,7 +75,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode insert = consoleLineWithAction("mongodb/insert", console);
 
-    assertThat(insert.path("trace.id").asText()).isEqualTo("trace-from-the-caller");
+    assertThat(insert.path(MDC_TRACE_ID).asText()).isEqualTo("trace-from-the-caller");
     assertThat(insert.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(insert.path("event").path("outcome").asText()).isEqualTo("success");
     assertThat(insert.path("event").path("duration").isIntegralNumber()).isTrue();
