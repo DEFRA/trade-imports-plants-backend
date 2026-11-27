@@ -5,8 +5,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
 
 class EcsLoggingIT extends IntegrationBase {
@@ -32,13 +35,22 @@ class EcsLoggingIT extends IntegrationBase {
   }
 
   @Test
-  void healthEndpoint_shouldBeFilteredFromLogs() throws Exception {
+  void healthEndpoint_shouldBeFilteredFromLogs_whileOtherRequestsAreLogged() throws Exception {
+    Logger webLogger = (Logger) LoggerFactory.getLogger("org.springframework.web");
+    Level configuredLevel = webLogger.getLevel();
+    webLogger.setLevel(Level.DEBUG);
     CapturedConsole console = captureSystemOut();
     try (console) {
       mockMvc.perform(get("/health")).andExpect(status().isOk());
+      mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound());
+    } finally {
+      webLogger.setLevel(configuredLevel);
     }
 
-    assertThat(console.text()).doesNotContain("/health");
+    assertThat(requestLogLine(console).get("url.full").asText()).contains("/actuator/info");
+    assertThat(console.jsonLines())
+        .noneMatch(
+            line -> line.has("url.full") && line.get("url.full").asText().contains("/health"));
   }
 
   @Test
