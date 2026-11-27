@@ -57,10 +57,18 @@ class MetricsConfigTest {
     }
 
     @Test
-    void emfMeterRegistry_shouldBeCreated_whenEmfIsEnabledWithNoEnvironment() {
-        contextRunner
-            .withPropertyValues("aws.emf.enabled=true")
-            .run(context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class));
+    void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
+        assertOneLine(
+            loggedBy(
+                MetricsConfig.class,
+                () ->
+                    contextRunner
+                        .withPropertyValues("aws.emf.enabled=true")
+                        .run(
+                            context ->
+                                assertThat(context).hasSingleBean(EmfMeterRegistry.class))),
+            Level.INFO,
+            "Publishing metrics to CloudWatch namespace trade-imports-plants-backend every PT1M");
     }
 
     @Test
