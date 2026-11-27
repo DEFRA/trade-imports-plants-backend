@@ -83,6 +83,18 @@ class MetricsConfigTest {
     }
 
     @Test
+    void emfMeterRegistry_shouldStopStartUpNamingTheProperty_whenTheNamespaceIsInvalid() {
+        contextRunner
+            .withPropertyValues("aws.emf.enabled=true", "aws.emf.namespace=bad namespace!")
+            .run(
+                context ->
+                    assertThat(context)
+                        .getFailure()
+                        .hasStackTraceContaining(
+                            "aws.emf.namespace is not a valid CloudWatch namespace"));
+    }
+
+    @Test
     void emfMeterRegistry_shouldBeLeftOut_whenEmfIsDisabled() {
         contextRunner
             .withPropertyValues("aws.emf.enabled=false")

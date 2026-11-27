@@ -15,7 +15,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
 import software.amazon.cloudwatchlogs.emf.environment.Environments;
+import software.amazon.cloudwatchlogs.emf.exception.InvalidNamespaceException;
 import software.amazon.cloudwatchlogs.emf.logger.MetricsLogger;
+import software.amazon.cloudwatchlogs.emf.util.Validator;
 import uk.gov.defra.trade.imports.plants.metrics.EmfMeterRegistry;
 
 @Slf4j
@@ -28,6 +30,12 @@ public class MetricsConfig {
       @Value("${aws.emf.namespace}") String namespace,
       @Value("${aws.emf.step}") Duration step,
       @Value("${aws.emf.environment:}") String environment) {
+    try {
+      Validator.validateNamespace(namespace);
+    } catch (InvalidNamespaceException e) {
+      throw new IllegalStateException(
+          "aws.emf.namespace is not a valid CloudWatch namespace: " + e.getMessage(), e);
+    }
     overrideEmfEnvironment(environment);
     EmfMeterRegistry emfRegistry =
         new EmfMeterRegistry(namespace, step, Clock.SYSTEM, MetricsLogger::new);
