@@ -73,8 +73,6 @@ abstract class IntegrationBase {
 
   @DynamicPropertySource
   static void setProperties(DynamicPropertyRegistry registry) {
-
-    // Service API urls — add entries to SERVICES_TO_MOCK to register mock endpoints
     SERVICES_TO_MOCK.forEach(
         service -> registry.add("%s.url".formatted(service),
             () -> "%s/%s/".formatted(MOCK_SERVER_CONTAINER.getEndpoint(), service)));
