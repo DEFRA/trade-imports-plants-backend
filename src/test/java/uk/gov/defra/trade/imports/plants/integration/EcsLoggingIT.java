@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.notification.NotificationController.HEADER_TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
 
 import ch.qos.logback.classic.Level;
@@ -21,7 +22,7 @@ class EcsLoggingIT extends IntegrationBase {
         consoleWhileWebLoggerAtDebug(
             () ->
                 mockMvc
-                    .perform(get("/actuator/info").header("x-cdp-request-id", "test-trace-123"))
+                    .perform(get("/actuator/info").header(HEADER_TRACE_ID, "test-trace-123"))
                     .andExpect(status().isNotFound()));
 
     JsonNode logJson = console.firstJsonLine(EcsLoggingIT::isRequestLine);

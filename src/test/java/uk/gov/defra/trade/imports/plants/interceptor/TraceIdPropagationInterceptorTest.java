@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.notification.NotificationController.HEADER_TRACE_ID;
 
 /**
  * Unit tests for TraceIdPropagationInterceptor.
@@ -30,8 +31,6 @@ import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_
  */
 @ExtendWith(MockitoExtension.class)
 class TraceIdPropagationInterceptorTest {
-
-  private static final String TRACE_ID_HEADER = "x-cdp-request-id";
 
   @Mock private HttpRequest request;
 
@@ -48,7 +47,7 @@ class TraceIdPropagationInterceptorTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    interceptor = new TraceIdPropagationInterceptor("x-cdp-request-id");
+    interceptor = new TraceIdPropagationInterceptor(HEADER_TRACE_ID);
     headers = new HttpHeaders();
     lenient().when(request.getHeaders()).thenReturn(headers);
     lenient().when(execution.execute(any(HttpRequest.class), any(byte[].class))).thenReturn(response);
@@ -71,7 +70,7 @@ class TraceIdPropagationInterceptorTest {
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
     // Then: x-cdp-request-id header is set with the trace ID
-    assertThat(headers.get(TRACE_ID_HEADER)).isNotNull().containsExactly(expectedTraceId);
+    assertThat(headers.get(HEADER_TRACE_ID)).isNotNull().containsExactly(expectedTraceId);
 
     // And: Execution is called with the modified request
     verify(execution).execute(request, body);
@@ -90,7 +89,7 @@ class TraceIdPropagationInterceptorTest {
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
     // Then: x-cdp-request-id header is NOT set
-    assertThat(headers.get(TRACE_ID_HEADER)).isNull();
+    assertThat(headers.get(HEADER_TRACE_ID)).isNull();
 
     // And: Execution is still called
     verify(execution).execute(request, body);
@@ -109,7 +108,7 @@ class TraceIdPropagationInterceptorTest {
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
     // Then: x-cdp-request-id header is NOT set
-    assertThat(headers.get(TRACE_ID_HEADER)).isNull();
+    assertThat(headers.get(HEADER_TRACE_ID)).isNull();
 
     // And: Execution is still called
     verify(execution).execute(request, body);
@@ -128,7 +127,7 @@ class TraceIdPropagationInterceptorTest {
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
     // Then: x-cdp-request-id header is NOT set
-    assertThat(headers.get(TRACE_ID_HEADER)).isNull();
+    assertThat(headers.get(HEADER_TRACE_ID)).isNull();
 
     // And: Execution is still called
     verify(execution).execute(request, body);
@@ -155,7 +154,7 @@ class TraceIdPropagationInterceptorTest {
   @Test
   void intercept_shouldOverwriteExistingHeader_whenTraceIdExists() throws IOException {
     // Given: Request already has an x-cdp-request-id header
-    headers.set(TRACE_ID_HEADER, "old-trace-id");
+    headers.set(HEADER_TRACE_ID, "old-trace-id");
 
     // And: MDC contains a different trace ID
     String newTraceId = "new-trace-id-67890";
@@ -166,6 +165,6 @@ class TraceIdPropagationInterceptorTest {
     interceptor.intercept(request, body, execution);
 
     // Then: x-cdp-request-id header is replaced with the new trace ID
-    assertThat(headers.get(TRACE_ID_HEADER)).containsExactly(newTraceId);
+    assertThat(headers.get(HEADER_TRACE_ID)).containsExactly(newTraceId);
   }
 }
