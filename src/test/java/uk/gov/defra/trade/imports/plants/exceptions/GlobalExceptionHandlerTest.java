@@ -4,11 +4,12 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.util.List;
@@ -16,7 +17,6 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -28,9 +28,6 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 class GlobalExceptionHandlerTest {
-
-    private static final Logger HANDLER_LOGGER =
-        (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private GlobalExceptionHandler exceptionHandler;
 
@@ -49,7 +46,7 @@ class GlobalExceptionHandlerTest {
     void handleValidationException_shouldReturnBadRequestWithFieldErrors() {
         // Given
         String traceId = "test-trace-123";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
 
         MethodArgumentNotValidException exception = createValidationException(
             new FieldError("notification", "origin", "must not be null"),
@@ -99,7 +96,7 @@ class GlobalExceptionHandlerTest {
     void handleUnreadableRequestBody_shouldReturnBadRequestWithoutEchoingTheParserMessage() {
         // Given
         String traceId = "test-trace-321";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         HttpMessageNotReadableException exception = unreadableRequestBodyException();
 
         // When
@@ -178,7 +175,7 @@ class GlobalExceptionHandlerTest {
     void handleNotFoundException_shouldReturnNotFound() {
         // Given
         String traceId = "test-trace-456";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
 
         // When
@@ -216,7 +213,7 @@ class GlobalExceptionHandlerTest {
     void handleConflictException_shouldReturnConflict() {
         // Given
         String traceId = "test-trace-789";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         ConflictException exception = new ConflictException("Notification with reference DRAFT.IMP.2026.001 already exists");
 
         // When
@@ -254,7 +251,7 @@ class GlobalExceptionHandlerTest {
     void handleException_shouldReturnInternalServerError_forRuntimeException() {
         // Given
         String traceId = "test-trace-999";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         RuntimeException exception = new RuntimeException("Unexpected database error");
 
         // When
@@ -317,7 +314,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleForbiddenException_shouldReturnForbiddenWithDetail() {
         String traceId = "test-trace-forbidden-1";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";
@@ -337,27 +334,21 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleForbiddenException_shouldLogTheReferenceAndOrganisationOnceWithoutAStackTrace() {
         String traceId = "test-trace-forbidden-1";
-        MDC.put("trace.id", traceId);
+        MDC.put(MDC_TRACE_ID, traceId);
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        HANDLER_LOGGER.addAppender(appender);
-        HANDLER_LOGGER.setLevel(Level.WARN);
-        try {
-            exceptionHandler.handleForbiddenException(new ForbiddenException(detail));
 
-            assertThat(appender.list).singleElement().satisfies(event -> {
-                assertThat(event.getFormattedMessage())
-                    .isEqualTo("Forbidden: " + detail + " (trace: " + traceId + ")");
-                assertThat(event.getFormattedMessage()).containsOnlyOnce("organisationId");
-                assertThat(event.getThrowableProxy()).isNull();
-            });
-        } finally {
-            HANDLER_LOGGER.detachAppender(appender);
-            HANDLER_LOGGER.setLevel(null);
-        }
+        List<ILoggingEvent> lines =
+            loggedBy(
+                GlobalExceptionHandler.class,
+                Level.WARN,
+                () -> exceptionHandler.handleForbiddenException(new ForbiddenException(detail)));
+
+        ILoggingEvent line =
+            assertOneLine(lines, Level.WARN, "Forbidden: " + detail + " (trace: " + traceId + ")");
+        assertThat(line.getFormattedMessage()).containsOnlyOnce("organisationId");
+        assertThat(line.getThrowableProxy()).isNull();
     }
 
     @Test

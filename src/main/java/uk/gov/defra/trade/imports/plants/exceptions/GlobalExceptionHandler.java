@@ -1,5 +1,7 @@
 package uk.gov.defra.trade.imports.plants.exceptions;
 
+import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
@@ -24,7 +26,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @Slf4j
 public class GlobalExceptionHandler {
 
-    private static final String MDC_TRACE_ID = "trace.id";
     private static final URI TYPE_VALIDATION_ERROR =
         URI.create("https://api.cdp.defra.cloud/problems/validation-error");
     private static final URI TYPE_MALFORMED_REQUEST =

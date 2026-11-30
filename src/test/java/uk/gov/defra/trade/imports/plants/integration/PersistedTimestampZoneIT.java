@@ -19,7 +19,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.mongodb.core.MongoTemplate;
 import uk.gov.defra.trade.imports.plants.audit.Action;
 import uk.gov.defra.trade.imports.plants.audit.Audit;
 import uk.gov.defra.trade.imports.plants.audit.AuditRepository;
@@ -48,9 +47,6 @@ class PersistedTimestampZoneIT extends IntegrationBase {
 
     @Autowired
     private AuditRepository auditRepository;
-
-    @Autowired
-    private MongoTemplate mongoTemplate;
 
     private TimeZone originalTimeZone;
 
