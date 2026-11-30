@@ -9,11 +9,6 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
-permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
-
 env:
   AWS_REGION: eu-west-2
   AWS_ACCOUNT_ID: "094954420758"
@@ -23,6 +18,9 @@ jobs:
     name: SonarCloud Scan
     uses: ./.github/workflows/sonarcloud.yml
     secrets: inherit
+    permissions:
+      contents: read
+      pull-requests: read
 
   # Publishing an image whose tests never ran is worse than a slow publish.
   build:
@@ -30,9 +28,13 @@ jobs:
     if: github.run_number != 1
     name: CDP-build-workflow
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
+      pull-requests: write
     steps:
       - name: Check out code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Build and Publish
         uses: DEFRA/cdp-build-action/build@main
@@ -44,5 +46,8 @@ jobs:
   publish-arm64:
     needs: build
     uses: DEFRA/trade-imports-workspace/.github/workflows/publish-multiarch.yml@main
+    permissions:
+      id-token: write
+      contents: read
     with:
       image-name: trade-imports-plants-backend

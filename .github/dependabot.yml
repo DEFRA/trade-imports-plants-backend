@@ -35,6 +35,30 @@ updates:
       - dependency-name: 'org.springdoc:springdoc-openapi-starter-webmvc-ui'
         versions:
           - '[3.0.0,4.0.0)'
+      # held: org.springframework.boot:spring-boot-starter-parent, since 2026-11-30
+      # Spring Boot 4 is a major upgrade of every Java service, planned under
+      # EUDPA-852. Hold it at 3.5 until that ticket moves the services to
+      # Spring Boot 4.
+      # Failing test: Test Docker Image Build, publish builds, SonarCloud Scan
+      # and E2E Tests on Dependabot's Spring Boot 4.2.0 pull requests
+      # Lift it with tim deps lift when a newer
+      # org.springframework.boot:spring-boot-starter-parent clears it.
+      # https://github.com/DEFRA/trade-imports-stub/pull/45
+      - dependency-name: 'org.springframework.boot:spring-boot-starter-parent'
+        versions:
+          - '[4.0.0,5.0.0)'
+      # held: org.springframework.cloud:spring-cloud-starter-openfeign, since 2026-11-30
+      # spring-cloud-starter-openfeign 5 needs Spring Boot 4, which waits on
+      # EUDPA-852
+      # Failing test: E2E Tests on Dependabot's spring-cloud-starter-openfeign
+      # 5.1.0 pull requests
+      # Lift it with tim deps lift when a newer
+      # org.springframework.cloud:spring-cloud-starter-openfeign or
+      # org.springframework.boot:spring-boot-starter-parent clears it.
+      # https://github.com/DEFRA/trade-imports-stub/pull/46
+      - dependency-name: 'org.springframework.cloud:spring-cloud-starter-openfeign'
+        versions:
+          - '[5.0.0,6.0.0)'
 
     # Check for updates on this schedule, local time
     schedule:
