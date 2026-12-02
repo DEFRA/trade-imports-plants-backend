@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import uk.gov.defra.trade.imports.plants.audit.AuditRepository;
 import uk.gov.defra.trade.imports.plants.audit.Result;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
+import uk.gov.defra.trade.imports.plants.filter.AdminSecretFilter;
 import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
 import uk.gov.defra.trade.imports.plants.notification.NotificationController;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
@@ -37,6 +38,7 @@ class NotificationIT extends IntegrationBase {
     private static final String ORGANISATION_ID = TraderOrganisationTestSupport.ORGANISATION_ID;
     private static final String OTHER_ORGANISATION_ID = TraderOrganisationTestSupport.OTHER_ORGANISATION_ID;
     private static final String TRACE_ID = "notification-it";
+    private static final String ADMIN_SECRET = "test-admin-secret";
 
     private static final String UTC_INSTANT =
         "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z";
@@ -259,6 +261,7 @@ class NotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
@@ -282,6 +285,7 @@ class NotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(
@@ -293,6 +297,48 @@ class NotificationIT extends IntegrationBase {
         assertThat(auditRepository.findAll())
             .singleElement()
             .satisfies(audit -> assertThat(audit.getResult()).isEqualTo(Result.FAILURE));
+    }
+
+    @Test
+    void referenceNumbers_shouldBeListedWithNoAdminSecretHeader() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        mockMvc.perform(get("/notifications/reference-numbers"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[0]").value(created.getReferenceNumber()));
+    }
+
+    @Test
+    void delete_shouldReturn401AndKeepTheNotification_whenTheAdminSecretHeaderIsMissing() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        mockMvc.perform(delete("/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1")
+                .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
+            .andExpect(status().isUnauthorized());
+
+        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(
+            created.getReferenceNumber(), ORGANISATION_ID)).isPresent();
+        assertThat(auditRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void delete_shouldReturn401AndKeepTheNotification_whenTheAdminSecretHeaderIsWrong() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        mockMvc.perform(delete("/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, "wrong-secret")
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1")
+                .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
+            .andExpect(status().isUnauthorized());
+
+        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(
+            created.getReferenceNumber(), ORGANISATION_ID)).isPresent();
+        assertThat(auditRepository.findAll()).isEmpty();
     }
 
     @Test
