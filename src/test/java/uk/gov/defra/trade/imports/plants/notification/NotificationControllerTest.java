@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import java.util.stream.Stream;
@@ -38,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import uk.gov.defra.trade.imports.plants.exceptions.BadRequestException;
 import uk.gov.defra.trade.imports.plants.exceptions.GlobalExceptionHandler;
 import uk.gov.defra.trade.imports.plants.exceptions.NotFoundException;
+import uk.gov.defra.trade.imports.plants.filter.AdminSecretFilter;
 import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 
@@ -45,9 +47,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 @WebMvcTest(controllers = NotificationController.class)
 @Import({GlobalExceptionHandler.class, TraderOrganisationHeaderFilter.class})
+@TestPropertySource(properties = "admin.secret=test-admin-secret")
 class NotificationControllerTest {
 
     private static final String ORGANISATION_ID = TraderOrganisationTestSupport.ORGANISATION_ID;
+    private static final String ADMIN_SECRET = "test-admin-secret";
 
     private static final String REFERENCE = "GBN-HRP-26-ABC123";
     private static final Instant SUBMITTED_AT = Instant.parse("2026-07-14T10:30:15Z");
@@ -275,6 +279,7 @@ class NotificationControllerTest {
     void delete_shouldReturn204_whenEveryReferenceExists() throws Exception {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
@@ -288,6 +293,7 @@ class NotificationControllerTest {
     void delete_shouldReturn400_whenTheReferenceListIsEmpty() throws Exception {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content("[]"))
@@ -303,6 +309,7 @@ class NotificationControllerTest {
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
@@ -313,6 +320,7 @@ class NotificationControllerTest {
     void delete_shouldReturn400_whenTheUserIdHeaderIsMissing() throws Exception {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
                 .header(NotificationController.HEADER_TRACE_ID, "trace-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
             .andExpect(status().isBadRequest());
