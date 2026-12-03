@@ -61,6 +61,7 @@ class MetricsConfigTest {
         assertOneLine(
             loggedBy(
                 MetricsConfig.class,
+                Level.INFO,
                 () ->
                     contextRunner
                         .withPropertyValues("aws.emf.enabled=true")
@@ -118,7 +119,9 @@ class MetricsConfigTest {
         contextRunner.run(
             context ->
                 assertOneLine(
-                    loggedBy(MetricsConfig.class, () -> runOffLog(context)), Level.INFO, OFF_LINE));
+                    loggedBy(MetricsConfig.class, Level.INFO, () -> runOffLog(context)),
+                    Level.INFO,
+                    OFF_LINE));
     }
 
     @Test
@@ -129,7 +132,7 @@ class MetricsConfigTest {
                 context -> {
                     assertThat(context).doesNotHaveBean(EmfMeterRegistry.class);
                     assertOneLine(
-                        loggedBy(MetricsConfig.class, () -> runOffLog(context)),
+                        loggedBy(MetricsConfig.class, Level.INFO, () -> runOffLog(context)),
                         Level.INFO,
                         OFF_LINE);
                 });
@@ -141,7 +144,8 @@ class MetricsConfigTest {
             .withPropertyValues("aws.emf.enabled=true")
             .run(
                 context ->
-                    assertThat(loggedBy(MetricsConfig.class, () -> runOffLog(context))).isEmpty());
+                    assertThat(loggedBy(MetricsConfig.class, Level.INFO, () -> runOffLog(context)))
+                        .isEmpty());
     }
 
     private static void runOffLog(ConfigurableApplicationContext context) {
