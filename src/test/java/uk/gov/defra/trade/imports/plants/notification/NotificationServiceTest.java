@@ -650,6 +650,54 @@ class NotificationServiceTest {
     }
 
     @Test
+    void deleteAll_shouldEmptyTheCollection() {
+        when(notificationRepository.count()).thenReturn(7L);
+
+        notificationService.deleteAll(AUDIT_CONTEXT);
+
+        verify(notificationRepository).deleteAll();
+    }
+
+    @Test
+    void deleteAll_shouldReturnTheNumberDeleted() {
+        when(notificationRepository.count()).thenReturn(7L);
+
+        assertThat(notificationService.deleteAll(AUDIT_CONTEXT)).isEqualTo(7);
+    }
+
+    @Test
+    void deleteAll_shouldAuditTheCountWithNoReferenceNumbers() {
+        when(notificationRepository.count()).thenReturn(7L);
+
+        notificationService.deleteAll(AUDIT_CONTEXT);
+
+        Audit audit = savedAudit();
+        assertThat(audit.getAction()).isEqualTo(Action.DELETE_ALL_NOTIFICATIONS);
+        assertThat(audit.getResult()).isEqualTo(Result.SUCCESS);
+        assertThat(audit.getNumberOfNotifications()).isEqualTo(7);
+        assertThat(audit.getNotificationReferenceNumbers()).isNull();
+        assertThat(audit.getTraceId()).isEqualTo("trace-1");
+        assertThat(audit.getUserId()).isEqualTo("user-1");
+    }
+
+    @Test
+    void deleteAll_shouldLogTheCount() {
+        when(notificationRepository.count()).thenReturn(7L);
+
+        List<String> messages = messagesLoggedDuring(() -> notificationService.deleteAll(AUDIT_CONTEXT));
+
+        assertThat(messages).containsExactly("Deleting all 7 notifications");
+    }
+
+    @Test
+    void deleteAll_shouldReturnZeroAndStillAudit_whenThereAreNoNotifications() {
+        when(notificationRepository.count()).thenReturn(0L);
+
+        assertThat(notificationService.deleteAll(AUDIT_CONTEXT)).isZero();
+        assertThat(savedAudit().getNumberOfNotifications()).isZero();
+    }
+
+    @Test
     void findFulfilmentsView_shouldThrowNotFound_whenReferenceDoesNotExist() {
         when(notificationRepository.findFulfilmentsViewByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
             .thenReturn(Optional.empty());

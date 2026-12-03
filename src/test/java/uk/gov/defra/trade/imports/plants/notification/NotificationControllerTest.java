@@ -2,14 +2,11 @@ package uk.gov.defra.trade.imports.plants.notification;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -39,7 +36,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import uk.gov.defra.trade.imports.plants.exceptions.BadRequestException;
 import uk.gov.defra.trade.imports.plants.exceptions.GlobalExceptionHandler;
 import uk.gov.defra.trade.imports.plants.exceptions.NotFoundException;
-import uk.gov.defra.trade.imports.plants.filter.AdminSecretFilter;
 import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 
@@ -51,7 +47,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class NotificationControllerTest {
 
     private static final String ORGANISATION_ID = TraderOrganisationTestSupport.ORGANISATION_ID;
-    private static final String ADMIN_SECRET = "test-admin-secret";
 
     private static final String REFERENCE = "GBN-HRP-26-ABC123";
     private static final Instant SUBMITTED_AT = Instant.parse("2026-07-14T10:30:15Z");
@@ -258,74 +253,6 @@ class NotificationControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.detail").value(
                 "Cannot find notification with reference number: " + REFERENCE));
-    }
-
-    @Test
-    void findAllReferenceNumbers_shouldReturnThePaginationEnvelope() throws Exception {
-        when(notificationService.findAllReferenceNumbers(0))
-            .thenReturn(new ReferenceNumberPageResponse(List.of(REFERENCE), 0, 50, 1, 51L, 2));
-
-        mockMvc.perform(get("/notifications/reference-numbers"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content[0]").value(REFERENCE))
-            .andExpect(jsonPath("$.page").value(0))
-            .andExpect(jsonPath("$.size").value(50))
-            .andExpect(jsonPath("$.numberOfElements").value(1))
-            .andExpect(jsonPath("$.totalElements").value(51))
-            .andExpect(jsonPath("$.totalPages").value(2));
-    }
-
-    @Test
-    void delete_shouldReturn204_whenEveryReferenceExists() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
-            .andExpect(status().isNoContent());
-
-        verify(notificationService).deleteByReferenceNumbers(
-            List.of(REFERENCE), new AuditContext("trace-1", "user-1"));
-    }
-
-    @Test
-    void delete_shouldReturn400_whenTheReferenceListIsEmpty() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content("[]"))
-            .andExpect(status().isBadRequest());
-
-        verify(notificationService, never()).deleteByReferenceNumbers(anyList(), any());
-    }
-
-    @Test
-    void delete_shouldReturn404_whenAReferenceIsMissing() throws Exception {
-        doThrow(new NotFoundException("Cannot find notifications with reference numbers: " + REFERENCE))
-            .when(notificationService).deleteByReferenceNumbers(anyList(), any());
-
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
-            .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void delete_shouldReturn400_whenTheUserIdHeaderIsMissing() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
-            .andExpect(status().isBadRequest());
-
-        verify(notificationService, never()).deleteByReferenceNumbers(anyList(), any());
     }
 
     @ParameterizedTest
