@@ -1,5 +1,7 @@
 package uk.gov.defra.trade.imports.plants.filter;
 
+import static uk.gov.defra.trade.imports.plants.filter.AdminNotificationRoutes.pathWithinApplication;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -21,7 +23,8 @@ import uk.gov.defra.trade.imports.plants.exceptions.ProblemDetailsFactory;
 
 /**
  * Trader-facing notification routes require {@code Trade-Imports-Organisation-Id}.
- * Admin routes (bulk delete, reference-number listing) are excluded.
+ * The routes {@link AdminNotificationRoutes#isAdminNotificationRoute} names are excluded,
+ * because an admin caller acts across organisations rather than within one.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
@@ -38,15 +41,10 @@ public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = servletPath(request);
-        if (!path.startsWith("/notifications")) {
+        if (AdminNotificationRoutes.isAdminNotificationRoute(request)) {
             return true;
         }
-        String method = request.getMethod();
-        if ("DELETE".equalsIgnoreCase(method) && "/notifications".equals(path)) {
-            return true;
-        }
-        return "GET".equalsIgnoreCase(method) && "/notifications/reference-numbers".equals(path);
+        return !pathWithinApplication(request).startsWith("/notifications");
     }
 
     @Override
@@ -78,16 +76,4 @@ public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
         response.getOutputStream().write(objectMapper.writeValueAsBytes(problem));
     }
 
-    static String servletPath(HttpServletRequest request) {
-        String servletPath = request.getServletPath();
-        if (servletPath != null && !servletPath.isEmpty()) {
-            return servletPath;
-        }
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            return uri.substring(contextPath.length());
-        }
-        return uri != null ? uri : "";
-    }
 }

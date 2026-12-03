@@ -20,6 +20,8 @@ import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
+import java.util.stream.IntStream;
+import uk.gov.defra.trade.imports.plants.audit.Action;
 import uk.gov.defra.trade.imports.plants.audit.AuditRepository;
 import uk.gov.defra.trade.imports.plants.audit.Result;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
@@ -339,6 +341,96 @@ class NotificationIT extends IntegrationBase {
         assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(
             created.getReferenceNumber(), ORGANISATION_ID)).isPresent();
         assertThat(auditRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void deleteAll_shouldRemoveEveryNotificationAndAuditTheCount() throws Exception {
+        createNewNotification(TRACE_ID);
+        createNewNotification(TRACE_ID);
+
+        mockMvc.perform(delete("/notifications/all")
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.notificationsDeleted").value(2));
+
+        assertThat(notificationRepository.count()).isZero();
+        assertThat(auditRepository.findAll())
+            .singleElement()
+            .satisfies(audit -> {
+                assertThat(audit.getAction()).isEqualTo(Action.DELETE_ALL_NOTIFICATIONS);
+                assertThat(audit.getResult()).isEqualTo(Result.SUCCESS);
+                assertThat(audit.getNumberOfNotifications()).isEqualTo(2);
+                assertThat(audit.getNotificationReferenceNumbers()).isNull();
+                assertThat(audit.getTraceId()).isEqualTo("trace-1");
+                assertThat(audit.getUserId()).isEqualTo("user-1");
+            });
+    }
+
+    @Test
+    void deleteAll_shouldRemoveEveryNotification_whenThereIsMoreThanOnePageOfThem() throws Exception {
+        int moreThanOnePage = 51;
+        notificationRepository.saveAll(IntStream.rangeClosed(1, moreThanOnePage)
+            .mapToObj(NotificationIT::storedNotification)
+            .toList());
+
+        mockMvc.perform(delete("/notifications/all")
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.notificationsDeleted").value(moreThanOnePage));
+
+        assertThat(notificationRepository.count()).isZero();
+    }
+
+    @Test
+    void deleteAll_shouldAnswerWithZero_whenThereIsNothingToDelete() throws Exception {
+        mockMvc.perform(delete("/notifications/all")
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.notificationsDeleted").value(0));
+    }
+
+    @Test
+    void deleteAll_shouldReturn401AndKeepTheNotifications_whenTheAdminSecretHeaderIsMissing() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        mockMvc.perform(delete("/notifications/all")
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            .andExpect(status().isUnauthorized());
+
+        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(
+            created.getReferenceNumber(), ORGANISATION_ID)).isPresent();
+        assertThat(auditRepository.findAll()).isEmpty();
+    }
+
+    @Test
+    void deleteAll_shouldReturn401AndKeepTheNotifications_whenTheAdminSecretHeaderIsWrong() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        mockMvc.perform(delete("/notifications/all")
+                .header(AdminSecretFilter.HEADER_NAME, "wrong-secret")
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            .andExpect(status().isUnauthorized());
+
+        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(
+            created.getReferenceNumber(), ORGANISATION_ID)).isPresent();
+        assertThat(auditRepository.findAll()).isEmpty();
+    }
+
+    private static NotificationAggregate storedNotification(int sequence) {
+        return NotificationAggregate.builder()
+            .referenceNumber("GBN-HRP-26-%06d".formatted(sequence))
+            .organisationId(ORGANISATION_ID)
+            .status(NotificationStatus.DRAFT)
+            .created(Instant.parse("2026-07-14T10:30:15Z"))
+            .build();
     }
 
     @Test
