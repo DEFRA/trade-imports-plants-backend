@@ -90,6 +90,19 @@ class AdminNotificationControllerTest {
     }
 
     @Test
+    void delete_shouldReturn400_whenTheReferenceListIsNull() throws Exception {
+        mockMvc.perform(delete("/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(NotificationController.HEADER_USER_ID, "user-1")
+                .content("null"))
+            .andExpect(status().isBadRequest());
+
+        verify(notificationService, never()).deleteByReferenceNumbers(anyList(), any());
+    }
+
+    @Test
     void delete_shouldReturn400_whenTheReferenceListIsEmpty() throws Exception {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
