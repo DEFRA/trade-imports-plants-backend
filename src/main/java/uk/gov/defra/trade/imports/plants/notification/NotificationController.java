@@ -188,18 +188,6 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.findFulfilmentsView(referenceNumber, organisationId));
     }
 
-    @GetMapping("/reference-numbers")
-    @Operation(summary = "List notification reference numbers",
-        description = "Returns a paginated list of notification reference numbers without loading full documents")
-    @ApiResponse(responseCode = "200", description = "Paginated reference numbers returned",
-        content = @Content(schema = @Schema(implementation = ReferenceNumberPageResponse.class)))
-    @Timed("controller.getAllReferenceNumbers.time")
-    public ReferenceNumberPageResponse findAllReferenceNumbers(
-        @RequestParam(defaultValue = "0") @Min(0) int page) {
-        log.debug("GET /notifications/reference-numbers?page={}", page);
-        return notificationService.findAllReferenceNumbers(page);
-    }
-
     @PostMapping("/{referenceNumber}/soft-delete")
     @Operation(summary = "Soft-delete notification",
         description = "Transitions notification status to DELETED (soft delete). Only DRAFT, SUBMITTED and AMEND notifications can be deleted.")
@@ -216,22 +204,5 @@ public class NotificationController {
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
         log.info("POST /notifications/{}/soft-delete - Soft deleting notification", referenceNumber);
         return ResponseEntity.ok(notificationService.softDeleteNotification(referenceNumber, organisationId));
-    }
-
-    @DeleteMapping
-    @Operation(summary = "Delete notifications", description = "Hard-deletes notifications by reference numbers")
-    @ApiResponse(responseCode = "204", description = "Notifications deleted")
-    @ApiResponse(responseCode = "400", description = "No reference numbers supplied", content = @Content)
-    @ApiResponse(responseCode = "404", description = "At least one reference number does not exist", content = @Content)
-    @Timed("controller.deleteNotifications.time")
-    public ResponseEntity<Void> delete(@RequestBody List<String> referenceNumbers,
-        @RequestHeader(HEADER_TRACE_ID) String traceId,
-        @RequestHeader(HEADER_USER_ID) String userId) {
-        if (referenceNumbers == null || referenceNumbers.isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-        log.info("DELETE /notifications - Deleting {} notifications", referenceNumbers.size());
-        notificationService.deleteByReferenceNumbers(referenceNumbers, new AuditContext(traceId, userId));
-        return ResponseEntity.noContent().build();
     }
 }

@@ -3,11 +3,13 @@ package uk.gov.defra.trade.imports.plants.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.messagesOf;
 
 import ch.qos.logback.classic.Level;
 import io.micrometer.core.annotation.Counted;
 import io.micrometer.core.annotation.Timed;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.boot.ApplicationRunner;
@@ -16,6 +18,8 @@ import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.convert.ConversionService;
+import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
+import software.amazon.cloudwatchlogs.emf.environment.Environments;
 import uk.gov.defra.trade.imports.plants.metrics.EmfMeterRegistry;
 
 class MetricsConfigTest {
@@ -58,17 +62,46 @@ class MetricsConfigTest {
 
     @Test
     void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
-        assertOneLine(
-            loggedBy(
-                MetricsConfig.class,
-                () ->
-                    contextRunner
-                        .withPropertyValues("aws.emf.enabled=true")
-                        .run(
-                            context ->
-                                assertThat(context).hasSingleBean(EmfMeterRegistry.class))),
-            Level.INFO,
-            "Publishing metrics to CloudWatch namespace trade-imports-plants-backend every PT1M");
+        List<String> logged =
+            messagesOf(
+                loggedBy(
+                    MetricsConfig.class,
+                    () ->
+                        contextRunner
+                            .withPropertyValues("aws.emf.enabled=true")
+                            .run(
+                                context ->
+                                    assertThat(context).hasSingleBean(EmfMeterRegistry.class))));
+
+        assertThat(logged)
+            .contains(
+                "Publishing metrics to CloudWatch namespace trade-imports-plants-backend every PT1M");
+        assertThat(logged).noneMatch(line -> line.contains("EMF environment"));
+    }
+
+    @Test
+    void emfMeterRegistry_shouldOverrideTheEmfEnvironmentAndSaySo_whenAnEnvironmentIsNamed() {
+        Environments restoreTo = EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride();
+        try {
+            List<String> logged =
+                messagesOf(
+                    loggedBy(
+                        MetricsConfig.class,
+                        () ->
+                            contextRunner
+                                .withPropertyValues(
+                                    "aws.emf.enabled=true", "aws.emf.environment=Local")
+                                .run(
+                                    context ->
+                                        assertThat(context)
+                                            .hasSingleBean(EmfMeterRegistry.class))));
+
+            assertThat(logged).contains("Writing metrics to the Local EMF environment");
+            assertThat(EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride())
+                .isEqualTo(Environments.Local);
+        } finally {
+            EnvironmentConfigurationProvider.getConfig().setEnvironmentOverride(restoreTo);
+        }
     }
 
     @Test
@@ -118,7 +151,9 @@ class MetricsConfigTest {
         contextRunner.run(
             context ->
                 assertOneLine(
-                    loggedBy(MetricsConfig.class, () -> runOffLog(context)), Level.INFO, OFF_LINE));
+                    loggedBy(MetricsConfig.class, () -> runOffLog(context)),
+                    Level.INFO,
+                    OFF_LINE));
     }
 
     @Test
@@ -141,7 +176,8 @@ class MetricsConfigTest {
             .withPropertyValues("aws.emf.enabled=true")
             .run(
                 context ->
-                    assertThat(loggedBy(MetricsConfig.class, () -> runOffLog(context))).isEmpty());
+                    assertThat(loggedBy(MetricsConfig.class, () -> runOffLog(context)))
+                        .isEmpty());
     }
 
     private static void runOffLog(ConfigurableApplicationContext context) {

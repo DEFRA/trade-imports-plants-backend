@@ -2,7 +2,6 @@ package uk.gov.defra.trade.imports.plants.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -21,10 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import uk.gov.defra.trade.imports.plants.audit.AuditRepository;
-import uk.gov.defra.trade.imports.plants.audit.Result;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
 import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
-import uk.gov.defra.trade.imports.plants.notification.NotificationController;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
 import uk.gov.defra.trade.imports.plants.notification.NotificationRepository;
@@ -252,49 +249,6 @@ class NotificationIT extends IntegrationBase {
         assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(created.getReferenceNumber(), ORGANISATION_ID))
             .isPresent();
     }
-
-    @Test
-    void delete_shouldRemoveTheNotificationAndWriteASuccessAuditRecord() throws Exception {
-        NotificationAggregate created = createNewNotification(TRACE_ID);
-
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
-            .andExpect(status().isNoContent());
-
-        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(created.getReferenceNumber(), ORGANISATION_ID))
-            .isEmpty();
-        assertThat(auditRepository.findAll())
-            .singleElement()
-            .satisfies(audit -> {
-                assertThat(audit.getResult()).isEqualTo(Result.SUCCESS);
-                assertThat(audit.getUserId()).isEqualTo("user-1");
-                assertThat(audit.getNotificationReferenceNumbers())
-                    .containsExactly(created.getReferenceNumber());
-            });
-    }
-
-    @Test
-    void delete_shouldDeleteNothingAndAuditFailure_whenAReferenceIsMissing() throws Exception {
-        NotificationAggregate created = createNewNotification(TRACE_ID);
-
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(
-                    List.of(created.getReferenceNumber(), "26-MSSNG1"))))
-            .andExpect(status().isNotFound());
-
-        assertThat(notificationRepository.findByReferenceNumberAndOrganisationId(created.getReferenceNumber(), ORGANISATION_ID))
-            .isPresent();
-        assertThat(auditRepository.findAll())
-            .singleElement()
-            .satisfies(audit -> assertThat(audit.getResult()).isEqualTo(Result.FAILURE));
-    }
-
     @Test
     void referenceNumbers_shouldBeUniquelyIndexed() {
         NotificationAggregate first = notificationRepository.save(NotificationAggregate.builder()

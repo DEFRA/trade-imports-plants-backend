@@ -96,6 +96,10 @@ management:
           live: true
           peak: true
 
+# Admin secret for privileged endpoints
+admin:
+  secret: ${TRADE_IMPORTS_PLANTS_ADMIN_SECRET:local-trade-imports-plants-admin-secret}
+
 notification:
   admin:
     page-size: 50
