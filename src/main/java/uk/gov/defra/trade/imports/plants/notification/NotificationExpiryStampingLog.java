@@ -13,8 +13,6 @@ import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 @Component
 public class NotificationExpiryStampingLog {
 
-    private static final String ENVIRONMENT = "environment";
-
     private final NotificationTtlConfig ttlConfig;
 
     public NotificationExpiryStampingLog(NotificationTtlConfig ttlConfig) {
@@ -28,16 +26,18 @@ public class NotificationExpiryStampingLog {
     @EventListener(ApplicationReadyEvent.class)
     public void logExpiryStamping() {
         String environment = ttlConfig.environment();
+        var environmentOnly = NamedValuesText.of("environment", environment);
         Optional<Integer> daysToStamp = ttlConfig.daysToStamp();
         if (daysToStamp.isPresent()) {
             LogFields.withTenantMessage(
-                    log.atInfo(), NamedValuesText.of("days", daysToStamp.get(), ENVIRONMENT, environment))
+                    log.atInfo(),
+                    NamedValuesText.of("days", daysToStamp.get(), "environment", environment))
                 .log("Notification expiry stamping is on");
         } else if (ttlConfig.isProd()) {
-            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of(ENVIRONMENT, environment))
+            LogFields.withTenantMessage(log.atInfo(), environmentOnly)
                 .log("Notification expiry stamping is off, environment is prod");
         } else {
-            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of(ENVIRONMENT, environment))
+            LogFields.withTenantMessage(log.atInfo(), environmentOnly)
                 .log("Notification expiry stamping is off, no days set");
         }
     }
