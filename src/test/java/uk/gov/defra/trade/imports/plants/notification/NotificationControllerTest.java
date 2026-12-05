@@ -284,7 +284,7 @@ class NotificationControllerTest {
 
     @Test
     void copy_shouldLogTheReferenceAndTheConcurrencyTokenUnderAFixedMessage() {
-        when(notificationService.copyNotification(eq(REFERENCE), eq(3L), eq(ORGANISATION_ID)))
+        when(notificationService.copyNotification(REFERENCE, 3L, ORGANISATION_ID))
             .thenReturn(new NotificationAggregate());
 
         List<ILoggingEvent> lines = loggedBy(NotificationController.class, () ->

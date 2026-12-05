@@ -79,7 +79,7 @@ public class EcsEventEncoder extends EcsEncoder {
           appendField(pair.key, pair.value, flat);
         }
       } else {
-        addWarn("Field " + pair.key + " is not written: its key has no prefix CDP keeps");
+        addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
       }
     }
     builder.append(flat);
@@ -114,17 +114,21 @@ public class EcsEventEncoder extends EcsEncoder {
         level.put(segments[i], child);
       }
       if (!(child instanceof Map)) {
-        addWarn("Field " + key + " is not written: " + segments[i] + " holds a value");
+        addFieldNotWrittenWarning(key, segments[i] + " holds a value");
         return;
       }
       level = (Map<String, Object>) child;
     }
     String last = segments[segments.length - 1];
     if (level.get(last) instanceof Map) {
-      addWarn("Field " + key + " is not written: it holds an object");
+      addFieldNotWrittenWarning(key, "it holds an object");
       return;
     }
     level.put(last, value == null ? NullValue.INSTANCE : value);
+  }
+
+  private void addFieldNotWrittenWarning(String key, String reason) {
+    addWarn("Field " + key + " is not written: " + reason);
   }
 
   private static void appendObjectField(String key, Object value, StringBuilder builder) {

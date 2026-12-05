@@ -32,8 +32,8 @@ class ProxyConfigTest {
 
         assertThat(System.getProperty("http.proxyHost")).isNull();
         assertThat(events).hasSize(1);
-        assertThat(keyValues(events.getFirst()).get("tenant.message"))
-            .isEqualTo("proxy http://***@proxy example:3128, error IllegalArgumentException");
+        assertThat(keyValues(events.getFirst()))
+            .containsEntry("tenant.message", "proxy http://***@proxy example:3128, error IllegalArgumentException");
         assertThat(events.getFirst().getThrowableProxy()).isNull();
     }
 
