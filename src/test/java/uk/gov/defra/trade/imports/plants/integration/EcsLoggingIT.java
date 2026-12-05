@@ -3,9 +3,10 @@ package uk.gov.defra.trade.imports.plants.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.notification.NotificationController.HEADER_TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
+import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport.ORGANISATION_ID;
+import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport.withOrganisation;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -16,25 +17,38 @@ import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
 
 class EcsLoggingIT extends IntegrationBase {
 
+  private static final String NOTIFICATIONS_PATH = "/notifications";
+
   @Test
-  void requestLogging_shouldProduceEcsJsonFormat() throws Exception {
+  void requestLogging_shouldWriteTheRequestFieldsNestedAndNotFlat() throws Exception {
     CapturedConsole console =
         consoleWhileWebLoggerAtDebug(
             () ->
                 mockMvc
-                    .perform(get("/actuator/info").header(HEADER_TRACE_ID, "test-trace-123"))
-                    .andExpect(status().isNotFound()));
+                    .perform(
+                        withOrganisation(get(NOTIFICATIONS_PATH), ORGANISATION_ID)
+                            .header(HEADER_TRACE_ID, "test-trace-123"))
+                    .andExpect(status().isOk()));
 
     JsonNode logJson = console.firstJsonLine(EcsLoggingIT::isRequestLine);
 
     assertThat(logJson.has("@timestamp")).isTrue();
-    assertThat(logJson.has("log.level")).isTrue();
+    assertThat(logJson.path("log.level").asText()).isEqualTo("DEBUG");
     assertThat(logJson.has("message")).isTrue();
-    assertThat(logJson.get(MDC_TRACE_ID).asText()).isEqualTo("test-trace-123");
-    assertThat(logJson.get("http.request.method").asText()).isEqualTo("GET");
-    assertThat(logJson.get("url.full").asText()).contains("/actuator/info");
+    assertThat(logJson.path("trace").path("id").asText()).isEqualTo("test-trace-123");
+    assertThat(logJson.path("http").path("request").path("method").asText()).isEqualTo("GET");
+    assertThat(logJson.path("url").path("path").asText()).isEqualTo(NOTIFICATIONS_PATH);
+    assertThat(logJson.path("tenant").path("id").asText()).isEqualTo(ORGANISATION_ID);
+    assertThat(logJson.path("log").path("logger").asText()).isNotBlank();
+    assertThat(logJson.path("process").path("thread").path("name").asText()).isNotBlank();
     assertThat(logJson.has("service.name")).isTrue();
     assertThat(logJson.has("service.version")).isTrue();
+    assertThat(logJson.has("trace.id")).isFalse();
+    assertThat(logJson.has("tenant.id")).isFalse();
+    assertThat(logJson.has("http.request.method")).isFalse();
+    assertThat(logJson.has("url.path")).isFalse();
+    assertThat(logJson.has("url.full")).isFalse();
+    assertThat(logJson.has("organisationId")).isFalse();
   }
 
   @Test
@@ -46,11 +60,11 @@ class EcsLoggingIT extends IntegrationBase {
               mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound());
             });
 
-    assertThat(console.firstJsonLine(EcsLoggingIT::isRequestLine).get("url.full").asText())
-        .contains("/actuator/info");
+    assertThat(
+            console.firstJsonLine(EcsLoggingIT::isRequestLine).path("url").path("path").asText())
+        .isEqualTo("/actuator/info");
     assertThat(console.jsonLines())
-        .noneMatch(
-            line -> line.has("url.full") && line.get("url.full").asText().contains("/health"));
+        .noneMatch(line -> line.path("url").path("path").asText().contains("/health"));
   }
 
   @Test
@@ -59,7 +73,7 @@ class EcsLoggingIT extends IntegrationBase {
         consoleWhileWebLoggerAtDebug(
             () -> mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound()));
 
-    assertThat(console.firstJsonLine(EcsLoggingIT::isRequestLine).has(MDC_TRACE_ID)).isFalse();
+    assertThat(console.firstJsonLine(EcsLoggingIT::isRequestLine).has("trace")).isFalse();
   }
 
   private static CapturedConsole consoleWhileWebLoggerAtDebug(Requests requests) throws Exception {
@@ -76,7 +90,7 @@ class EcsLoggingIT extends IntegrationBase {
   }
 
   private static boolean isRequestLine(JsonNode line) {
-    return line.has("url.full");
+    return line.path("url").has("path");
   }
 
   @FunctionalInterface

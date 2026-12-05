@@ -1,0 +1,25 @@
+package uk.gov.defra.trade.imports.plants.logging;
+
+import org.slf4j.spi.LoggingEventBuilder;
+
+/**
+ * The keys of the key-value pairs a log line carries its context in, each a field CDP keeps.
+ */
+public final class LogFields {
+
+  public static final String EVENT_REFERENCE = "event.reference";
+  public static final String EVENT_REASON = "event.reason";
+  public static final String TENANT_MESSAGE = "tenant.message";
+
+  private LogFields() {}
+
+  /** Adds the notification reference to the line, unless the reference is null. */
+  public static LoggingEventBuilder withReference(LoggingEventBuilder line, String referenceNumber) {
+    return referenceNumber == null ? line : line.addKeyValue(EVENT_REFERENCE, referenceNumber);
+  }
+
+  /** Adds the text {@link NamedValuesText#of} wrote to the line as its tenant message. */
+  public static LoggingEventBuilder withTenantMessage(LoggingEventBuilder line, String tenantMessage) {
+    return line.addKeyValue(TENANT_MESSAGE, tenantMessage);
+  }
+}

@@ -1,6 +1,7 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.dimensionSetsOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.namespaceOf;
@@ -223,7 +224,8 @@ class EmfMeterRegistryTest {
     ILoggingEvent line = lines.getFirst();
     assertThat(line.getLevel()).isEqualTo(Level.WARN);
     assertThat(line.getFormattedMessage())
-        .startsWith("Could not publish meter ")
+        .isEqualTo("Could not publish meter");
+    assertThat(keyValues(line).get("tenant.message").toString())
         .contains("bad.dimension", "action");
     assertThat(line.getThrowableProxy()).isNotNull();
   }

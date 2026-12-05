@@ -1,0 +1,28 @@
+import { resolve } from 'node:path'
+
+import { checkLogDirectory } from './check-log-directory.js'
+
+const logDirectoryFrom = (args) => {
+  const DEFAULT_LOG_DIRECTORY = '../../target/ecs-logs'
+  const flag = args.indexOf('--logs')
+  if (flag === -1) {
+    return resolve(DEFAULT_LOG_DIRECTORY)
+  }
+  const directory = args[flag + 1]
+  if (directory === undefined || directory.startsWith('--')) {
+    return undefined
+  }
+  return resolve(directory)
+}
+
+const logDirectory = logDirectoryFrom(process.argv.slice(2))
+if (logDirectory === undefined) {
+  process.stderr.write('--logs needs a directory\n')
+  process.exit(1)
+}
+
+const { exitCode, messages } = checkLogDirectory(logDirectory)
+const output = exitCode === 0 ? process.stdout : process.stderr
+
+output.write(`${messages.join('\n')}\n`)
+process.exit(exitCode)

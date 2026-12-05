@@ -1,6 +1,7 @@
 package uk.gov.defra.trade.imports.plants.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -23,6 +24,19 @@ class ProxyConfigTest {
         System.clearProperty("https.proxyPort");
     }
 
+    @Test
+    void configureProxy_unparseableUrl_setsNoProxyAndLogsTheRedactedUrlAndTheErrorType() {
+        ReflectionTestUtils.setField(proxyConfig, "httpProxy", "http://proxy-user:s3cret-password@proxy example:3128");
+
+        List<ILoggingEvent> events = loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
+
+        assertThat(System.getProperty("http.proxyHost")).isNull();
+        assertThat(events).hasSize(1);
+        assertThat(keyValues(events.getFirst()).get("tenant.message"))
+            .isEqualTo("proxy http://***@proxy example:3128, error IllegalArgumentException");
+        assertThat(events.getFirst().getThrowableProxy()).isNull();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "http://proxy-user:s3cret-password@proxy example:3128",
@@ -36,7 +50,7 @@ class ProxyConfigTest {
 
         assertThat(System.getProperty("http.proxyHost")).isNull();
         assertThat(events).isNotEmpty().allSatisfy(event -> {
-            assertThat(event.getFormattedMessage())
+            assertThat(keyValues(event).get("tenant.message").toString())
                 .contains("***@")
                 .doesNotContain("proxy-user")
                 .doesNotContain("password");

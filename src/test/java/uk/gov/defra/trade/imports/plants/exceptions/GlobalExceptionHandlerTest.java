@@ -332,9 +332,8 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleForbiddenException_shouldLogTheReferenceAndOrganisationOnceWithoutAStackTrace() {
-        String traceId = "test-trace-forbidden-1";
-        MDC.put(MDC_TRACE_ID, traceId);
+    void handleForbiddenException_shouldLogOneFixedMessageWithTheThrowable() {
+        MDC.put(MDC_TRACE_ID, "test-trace-forbidden-1");
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";
@@ -345,10 +344,8 @@ class GlobalExceptionHandlerTest {
                 Level.WARN,
                 () -> exceptionHandler.handleForbiddenException(new ForbiddenException(detail)));
 
-        ILoggingEvent line =
-            assertOneLine(lines, Level.WARN, "Forbidden: " + detail + " (trace: " + traceId + ")");
-        assertThat(line.getFormattedMessage()).containsOnlyOnce("organisationId");
-        assertThat(line.getThrowableProxy()).isNull();
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Forbidden");
+        assertThat(line.getThrowableProxy().getMessage()).isEqualTo(detail);
     }
 
     @Test

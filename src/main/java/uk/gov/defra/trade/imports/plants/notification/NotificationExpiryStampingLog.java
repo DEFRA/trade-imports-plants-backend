@@ -6,6 +6,8 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.trade.imports.plants.configuration.NotificationTtlConfig;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 @Slf4j
 @Component
@@ -26,11 +28,15 @@ public class NotificationExpiryStampingLog {
         String environment = ttlConfig.environment();
         Optional<Integer> daysToStamp = ttlConfig.daysToStamp();
         if (daysToStamp.isPresent()) {
-            log.info("Notification expiry stamping is on: {} days in environment {}", daysToStamp.get(), environment);
+            LogFields.withTenantMessage(
+                    log.atInfo(), NamedValuesText.of("days", daysToStamp.get(), "environment", environment))
+                .log("Notification expiry stamping is on");
         } else if (ttlConfig.isProd()) {
-            log.info("Notification expiry stamping is off: environment {} is prod", environment);
+            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("environment", environment))
+                .log("Notification expiry stamping is off, environment is prod");
         } else {
-            log.info("Notification expiry stamping is off: no days set in environment {}", environment);
+            LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("environment", environment))
+                .log("Notification expiry stamping is off, no days set");
         }
     }
 }

@@ -3,6 +3,7 @@ package uk.gov.defra.trade.imports.plants.metrics;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertThrowable;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
@@ -96,11 +97,10 @@ class MongoCallRecorderTest {
     assertThat(totalDurationMillis(meterRegistry, mongodb("insert"))).isEqualTo(3);
     assertThat(failureTotal(meterRegistry, mongodb("insert"))).isEqualTo(1);
     ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call mongodb/insert failure in 3 ms");
+        assertOneLine(lines, Level.WARN, "External call completed");
     assertThat(keyValues(line))
-        .containsEntry("event.action", "mongodb/insert")
-        .containsEntry("error.type", "com.mongodb.MongoSocketReadException")
-        .containsEntry("error.message", "closed");
+        .containsEntry("event.action", "mongodb/insert");
+    assertThrowable(line, "com.mongodb.MongoSocketReadException", "closed");
   }
 
   @Test
@@ -138,9 +138,8 @@ class MongoCallRecorderTest {
 
     assertThat(failureTotal(meterRegistry, mongodb("insert"))).isEqualTo(1);
     ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call mongodb/insert failure in 2 ms");
-    assertThat(keyValues(line))
-        .containsEntry("error.type", "com.mongodb.MongoCommandException");
+        assertOneLine(lines, Level.WARN, "External call completed");
+    assertThrowable(line, "com.mongodb.MongoCommandException", validationFailure.getMessage());
   }
 
   @ParameterizedTest
@@ -158,11 +157,9 @@ class MongoCallRecorderTest {
     assertThat(failureTotal(meterRegistry, mongodb(commandName))).isEqualTo(1);
     ILoggingEvent line =
         assertOneLine(
-            lines, Level.WARN, "External call mongodb/" + commandName + " failure in 4 ms");
-    assertThat(keyValues(line))
-        .containsEntry("event.outcome", "failure")
-        .containsEntry("error.type", MongoReplyWriteException.class.getName())
-        .containsEntry("error.message", errorMessage);
+            lines, Level.WARN, "External call completed");
+    assertThat(keyValues(line)).containsEntry("event.outcome", "failure");
+    assertThrowable(line, MongoReplyWriteException.class.getName(), errorMessage);
   }
 
   @ParameterizedTest

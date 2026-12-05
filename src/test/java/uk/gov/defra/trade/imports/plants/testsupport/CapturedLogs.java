@@ -16,7 +16,12 @@ public final class CapturedLogs {
 
   private CapturedLogs() {}
 
-  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, Runnable action) {
+  @FunctionalInterface
+  public interface ThrowingRunnable {
+    void run() throws Exception;
+  }
+
+  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, ThrowingRunnable action) {
     Logger logger = (Logger) LoggerFactory.getLogger(loggerOwner);
     ListAppender<ILoggingEvent> appender =
         new ListAppender<>() {
@@ -30,13 +35,17 @@ public final class CapturedLogs {
     logger.addAppender(appender);
     try {
       action.run();
+    } catch (RuntimeException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
     } finally {
       logger.detachAppender(appender);
     }
     return appender.list;
   }
 
-  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, Level level, Runnable action) {
+  public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, Level level, ThrowingRunnable action) {
     Logger logger = (Logger) LoggerFactory.getLogger(loggerOwner);
     Level configuredLevel = logger.getLevel();
     logger.setLevel(level);
@@ -56,8 +65,28 @@ public final class CapturedLogs {
     return line;
   }
 
-  public static List<String> messagesOf(List<ILoggingEvent> lines) {
-    return lines.stream().map(ILoggingEvent::getFormattedMessage).toList();
+  public record LoggedLine(String message, String reference, String tenantMessage) {}
+
+  public static List<LoggedLine> loggedLinesOf(List<ILoggingEvent> lines) {
+    return lines.stream().map(CapturedLogs::loggedLine).toList();
+  }
+
+  public static void assertThrowable(ILoggingEvent line, String className, String message) {
+    assertThat(line.getThrowableProxy()).isNotNull();
+    assertThat(line.getThrowableProxy().getClassName()).isEqualTo(className);
+    assertThat(line.getThrowableProxy().getMessage()).isEqualTo(message);
+  }
+
+  private static LoggedLine loggedLine(ILoggingEvent line) {
+    Map<String, Object> keyValues = keyValues(line);
+    return new LoggedLine(
+        line.getFormattedMessage(),
+        textOf(keyValues.get("event.reference")),
+        textOf(keyValues.get("tenant.message")));
+  }
+
+  private static String textOf(Object value) {
+    return value == null ? null : value.toString();
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {

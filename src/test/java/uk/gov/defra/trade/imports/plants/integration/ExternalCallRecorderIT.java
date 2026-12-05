@@ -2,7 +2,6 @@ package uk.gov.defra.trade.imports.plants.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
-import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_FIND;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_INSERT;
@@ -76,14 +75,14 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode insert = console.firstJsonLine(withAction("mongodb/insert"));
 
-    assertThat(insert.path(MDC_TRACE_ID).asText()).isEqualTo("trace-from-the-caller");
+    assertThat(insert.path("trace").path("id").asText()).isEqualTo("trace-from-the-caller");
     assertThat(insert.path("event").path("category").asText()).isEqualTo("external-call");
     assertThat(insert.path("event").path("outcome").asText()).isEqualTo("success");
     assertThat(insert.path("event").path("duration").isIntegralNumber()).isTrue();
   }
 
   @Test
-  void find_shouldWriteAFailedCallLineWithNoStackTrace_whenTheCommandFails() {
+  void find_shouldWriteAFailedCallLineWithTheThrowablesErrorFields_whenTheCommandFails() {
     CapturedConsole console = captureSystemOut();
     try (console) {
       assertThatExceptionOfType(DataAccessException.class).isThrownBy(this::runFailingFind);
@@ -95,7 +94,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
     assertThat(failedFind.path("error.type").asText())
         .isEqualTo("com.mongodb.MongoCommandException");
     assertThat(failedFind.path("error.message").asText()).contains("$notAnOperator");
-    assertThat(failedFind.has("error.stack_trace")).isFalse();
+    assertThat(failedFind.has("error.stack_trace")).isTrue();
   }
 
   private void runFailingFind() {

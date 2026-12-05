@@ -3,42 +3,148 @@ package uk.gov.defra.trade.imports.plants.logging;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import co.elastic.logging.JsonUtils;
 import co.elastic.logging.logback.EcsEncoder;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.slf4j.event.KeyValuePair;
 
 /**
- * The ECS encoder, plus a nested {@code event} object built from the line's {@code event.*}
- * key-value pairs. A {@link Number} value is written as a JSON number, and a non-finite one as a
- * string. The line's {@code error.*} key-value pairs are written as top-level fields. A line with
- * no {@code event.*} or {@code error.*} key-value pairs is written exactly as the ECS encoder
- * writes it.
+ * The ECS encoder, writing the fields CDP keeps in the nested form CDP keeps them in.
+ *
+ * <p>Every MDC entry and key-value pair whose key starts with {@code event.}, {@code tenant.},
+ * {@code user.}, {@code http.}, {@code url.} or {@code trace.}, and the {@code error.code}
+ * key-value pair, is written as a nested object, one level for each dot in the key: the key {@code
+ * http.response.status_code} is written as {@code "http":{"response":{"status_code":200}}}, and
+ * the pairs that share a first segment share one object. The logger name and the thread name are
+ * written as {@code log.logger} and {@code process.thread.name}, nested the same way. Nothing is
+ * written both flat and nested.
+ *
+ * <p>These stay flat: {@code log.level}, {@code error.type}, {@code error.message} and {@code
+ * error.stack_trace}, and any MDC entry with another prefix.
+ *
+ * <p>When a key names a field that is an object on the line already, or a field inside one that is
+ * a value, the key that came second is not written and the encoder reports a warning to its
+ * status manager.
+ *
+ * <p>A {@link Number} value is written as a JSON number, and a non-finite one as a string. MDC
+ * values are strings, so a field CDP types as a number is a key-value pair.
  */
 public class EcsEventEncoder extends EcsEncoder {
 
-  private static final String EVENT_PREFIX = "event.";
+  private static final Set<String> NESTED_PREFIXES =
+      Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
+  private static final String ERROR_PREFIX = "error.";
+  private static final String ERROR_CODE = "error.code";
+  private static final String LOGGER_KEY = "log.logger";
+  private static final String THREAD_KEY = "process.thread.name";
+
+  private final ThreadLocal<ILoggingEvent> eventBeingEncoded = new ThreadLocal<>();
 
   @Override
-  protected void addCustomFields(ILoggingEvent event, StringBuilder builder) {
-    super.addCustomFields(event, builder);
-    appendEventObject(fieldsStartingWith(EVENT_PREFIX, event), builder);
-    appendFlatFields(fieldsStartingWith("error.", event), builder);
+  public byte[] encode(ILoggingEvent event) {
+    eventBeingEncoded.set(event);
+    try {
+      return super.encode(new EventWithoutNestedContext(event, mdcWithoutNestedEntries(event)));
+    } finally {
+      eventBeingEncoded.remove();
+    }
   }
 
-  private static void appendEventObject(List<KeyValuePair> eventFields, StringBuilder builder) {
-    if (eventFields.isEmpty()) {
+  @Override
+  protected void addCustomFields(ILoggingEvent view, StringBuilder builder) {
+    ILoggingEvent event = eventBeingEncoded.get();
+    Map<String, Object> nested = new LinkedHashMap<>();
+    event
+        .getMDCPropertyMap()
+        .forEach(
+            (key, value) -> {
+              if (isNested(key)) {
+                putNestedUnlessItCollides(key, value, nested);
+              }
+            });
+    if (event.getLoggerName() != null) {
+      putNestedUnlessItCollides(LOGGER_KEY, event.getLoggerName(), nested);
+    }
+    if (event.getThreadName() != null) {
+      putNestedUnlessItCollides(THREAD_KEY, event.getThreadName(), nested);
+    }
+    boolean throwableWritesTheErrorFields = event.getThrowableProxy() != null;
+    StringBuilder flat = new StringBuilder();
+    for (KeyValuePair pair : keyValuePairsOf(event)) {
+      if (isNested(pair.key)) {
+        putNestedUnlessItCollides(pair.key, pair.value, nested);
+      } else if (pair.key.startsWith(ERROR_PREFIX)) {
+        if (!throwableWritesTheErrorFields) {
+          appendField(pair.key, pair.value, flat);
+        }
+      } else {
+        addWarn("Field " + pair.key + " is not written: its key has no prefix CDP keeps");
+      }
+    }
+    builder.append(flat);
+    nested.forEach((key, value) -> appendObjectField(key, value, builder));
+  }
+
+  private static Map<String, String> mdcWithoutNestedEntries(ILoggingEvent event) {
+    Map<String, String> flat = new LinkedHashMap<>();
+    event
+        .getMDCPropertyMap()
+        .forEach(
+            (key, value) -> {
+              if (!isNested(key)) {
+                flat.put(key, value);
+              }
+            });
+    return flat;
+  }
+
+  private static boolean isNested(String key) {
+    return ERROR_CODE.equals(key) || NESTED_PREFIXES.stream().anyMatch(key::startsWith);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void putNestedUnlessItCollides(String key, Object value, Map<String, Object> root) {
+    String[] segments = key.split("\\.");
+    Map<String, Object> level = root;
+    for (int i = 0; i < segments.length - 1; i++) {
+      Object child = level.get(segments[i]);
+      if (child == null) {
+        child = new LinkedHashMap<String, Object>();
+        level.put(segments[i], child);
+      }
+      if (!(child instanceof Map)) {
+        addWarn("Field " + key + " is not written: " + segments[i] + " holds a value");
+        return;
+      }
+      level = (Map<String, Object>) child;
+    }
+    String last = segments[segments.length - 1];
+    if (level.get(last) instanceof Map) {
+      addWarn("Field " + key + " is not written: it holds an object");
       return;
     }
-    builder.append("\"event\":{");
-    for (KeyValuePair field : eventFields) {
-      appendField(field.key.substring(EVENT_PREFIX.length()), field.value, builder);
-    }
-    builder.setLength(builder.length() - 1);
-    builder.append("},");
+    level.put(last, value == null ? NullValue.INSTANCE : value);
   }
 
-  private static void appendFlatFields(List<KeyValuePair> fields, StringBuilder builder) {
-    for (KeyValuePair field : fields) {
-      appendField(field.key, field.value, builder);
+  private static void appendObjectField(String key, Object value, StringBuilder builder) {
+    builder.append('"');
+    JsonUtils.quoteAsString(key, builder);
+    builder.append("\":");
+    appendObjectValue(value, builder);
+    builder.append(',');
+  }
+
+  @SuppressWarnings("unchecked")
+  private static void appendObjectValue(Object value, StringBuilder builder) {
+    if (value instanceof Map<?, ?> map) {
+      builder.append('{');
+      ((Map<String, Object>) map)
+          .forEach((key, child) -> appendObjectField(key, child, builder));
+      builder.setLength(builder.length() - 1);
+      builder.append('}');
+    } else {
+      appendValue(value, builder);
     }
   }
 
@@ -50,16 +156,13 @@ public class EcsEventEncoder extends EcsEncoder {
     builder.append(',');
   }
 
-  private static List<KeyValuePair> fieldsStartingWith(String prefix, ILoggingEvent event) {
+  private static List<KeyValuePair> keyValuePairsOf(ILoggingEvent event) {
     List<KeyValuePair> pairs = event.getKeyValuePairs();
-    if (pairs == null) {
-      return List.of();
-    }
-    return pairs.stream().filter(pair -> pair.key.startsWith(prefix)).toList();
+    return pairs == null ? List.of() : pairs;
   }
 
   private static void appendValue(Object value, StringBuilder builder) {
-    if (value == null) {
+    if (value == null || value == NullValue.INSTANCE) {
       builder.append("null");
     } else if (value instanceof Number number && isFinite(number)) {
       builder.append(number);
@@ -76,5 +179,9 @@ public class EcsEventEncoder extends EcsEncoder {
       case Float f -> Float.isFinite(f);
       default -> true;
     };
+  }
+
+  private enum NullValue {
+    INSTANCE
   }
 }

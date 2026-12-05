@@ -3,7 +3,7 @@ package uk.gov.defra.trade.imports.plants.configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.messagesOf;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedLinesOf;
 
 import ch.qos.logback.classic.Level;
 import io.micrometer.core.annotation.Counted;
@@ -21,6 +21,7 @@ import org.springframework.core.convert.ConversionService;
 import software.amazon.cloudwatchlogs.emf.config.EnvironmentConfigurationProvider;
 import software.amazon.cloudwatchlogs.emf.environment.Environments;
 import uk.gov.defra.trade.imports.plants.metrics.EmfMeterRegistry;
+import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.LoggedLine;
 
 class MetricsConfigTest {
 
@@ -62,8 +63,8 @@ class MetricsConfigTest {
 
     @Test
     void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
-        List<String> logged =
-            messagesOf(
+        List<LoggedLine> logged =
+            loggedLinesOf(
                 loggedBy(
                     MetricsConfig.class,
                     () ->
@@ -75,16 +76,19 @@ class MetricsConfigTest {
 
         assertThat(logged)
             .contains(
-                "Publishing metrics to CloudWatch namespace trade-imports-plants-backend every PT1M");
-        assertThat(logged).noneMatch(line -> line.contains("EMF environment"));
+                new LoggedLine(
+                    "Publishing metrics to CloudWatch",
+                    null,
+                    "namespace trade-imports-plants-backend, step PT1M"));
+        assertThat(logged).noneMatch(line -> line.message().contains("EMF environment"));
     }
 
     @Test
     void emfMeterRegistry_shouldOverrideTheEmfEnvironmentAndSaySo_whenAnEnvironmentIsNamed() {
         Environments restoreTo = EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride();
         try {
-            List<String> logged =
-                messagesOf(
+            List<LoggedLine> logged =
+                loggedLinesOf(
                     loggedBy(
                         MetricsConfig.class,
                         () ->
@@ -96,7 +100,9 @@ class MetricsConfigTest {
                                         assertThat(context)
                                             .hasSingleBean(EmfMeterRegistry.class))));
 
-            assertThat(logged).contains("Writing metrics to the Local EMF environment");
+            assertThat(logged)
+                .contains(
+                    new LoggedLine("Writing metrics to the EMF environment", null, "environment Local"));
             assertThat(EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride())
                 .isEqualTo(Environments.Local);
         } finally {

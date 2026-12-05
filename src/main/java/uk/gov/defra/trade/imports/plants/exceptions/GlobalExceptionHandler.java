@@ -1,14 +1,11 @@
 package uk.gov.defra.trade.imports.plants.exceptions;
 
-import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
-
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -20,7 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Turns application exceptions into RFC 7807 {@link ProblemDetail} responses that carry the
- * request's trace id, and logs each one with that trace id.
+ * request's trace id, and logs each one.
  */
 @RestControllerAdvice
 @Slf4j
@@ -48,8 +45,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Validation error (trace: {})", traceId, ex);
+        log.warn("Validation error", ex);
 
         ProblemDetail problemDetail = ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
@@ -73,8 +69,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadableRequestBody(HttpMessageNotReadableException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Unreadable request body (trace: {})", traceId, ex);
+        log.warn("Unreadable request body", ex);
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
@@ -91,8 +86,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolationException(ConstraintViolationException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Constraint violation (trace: {})", traceId, ex);
+        log.warn("Constraint violation", ex);
 
         ProblemDetail problemDetail = ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
@@ -121,8 +115,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(BadRequestException.class)
     public ProblemDetail handleBadRequestException(BadRequestException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Bad request (trace: {})", traceId, ex);
+        log.warn("Bad request", ex);
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST, TYPE_BAD_REQUEST, "Bad Request", ex.getMessage());
@@ -134,8 +127,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public ProblemDetail handleOptimisticLockingFailure(OptimisticLockingFailureException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Stale-concurrencyToken conflict (trace: {})", traceId, ex);
+        log.warn("Stale-concurrencyToken conflict", ex);
 
         ProblemDetail problemDetail = ProblemDetailsFactory.problemDetail(
             HttpStatus.CONFLICT,
@@ -151,8 +143,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ForbiddenException.class)
     public ProblemDetail handleForbiddenException(ForbiddenException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Forbidden: {} (trace: {})", ex.getMessage(), traceId);
+        log.warn("Forbidden", ex);
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.FORBIDDEN, TYPE_FORBIDDEN, "Forbidden", ex.getMessage());
     }
@@ -162,8 +153,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail handleNotFoundException(NotFoundException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Resource not found (trace: {})", traceId, ex);
+        log.warn("Resource not found", ex);
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.NOT_FOUND, TYPE_NOT_FOUND, "Resource Not Found", ex.getMessage());
@@ -174,8 +164,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflictException(ConflictException ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.warn("Resource conflict (trace: {})", traceId, ex);
+        log.warn("Resource conflict", ex);
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.CONFLICT, TYPE_CONFLICT, "Resource Conflict", ex.getMessage());
@@ -190,8 +179,7 @@ public class GlobalExceptionHandler {
         IllegalArgumentException.class
     })
     public ProblemDetail handleException(Exception ex) {
-        String traceId = MDC.get(MDC_TRACE_ID);
-        log.error("Unexpected error (trace: {})", traceId, ex);
+        log.error("Unexpected error", ex);
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.INTERNAL_SERVER_ERROR,

@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.plants.notification;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -12,10 +13,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -264,6 +271,68 @@ class NotificationControllerTest {
             .andExpect(jsonPath("$.detail")
                 .value("Missing required header Trade-Imports-Organisation-Id"));
         verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void traderRoutes_shouldLogOneWarningUnderAFixedMessage_whenTheOrganisationHeaderIsMissing() {
+        List<ILoggingEvent> lines = loggedBy(TraderOrganisationHeaderFilter.class, () ->
+            mockMvc.perform(get("/notifications")).andExpect(status().isBadRequest()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Refused request");
+        assertThat(keyValues(line)).containsOnly(Map.entry("event.reason", "organisation-header-missing"));
+    }
+
+    @Test
+    void copy_shouldLogTheReferenceAndTheConcurrencyTokenUnderAFixedMessage() {
+        when(notificationService.copyNotification(eq(REFERENCE), eq(3L), eq(ORGANISATION_ID)))
+            .thenReturn(new NotificationAggregate());
+
+        List<ILoggingEvent> lines = loggedBy(NotificationController.class, () ->
+            mockMvc.perform(post("/notifications/{referenceNumber}/copy", REFERENCE)
+                    .queryParam("concurrencyToken", "3")
+                    .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+                .andExpect(status().isOk()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Notification copy requested");
+        assertThat(keyValues(line))
+            .containsOnly(
+                Map.entry("event.reference", REFERENCE),
+                Map.entry("tenant.message", "expectedConcurrencyToken 3"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("traderRoutesLoggingTheReference")
+    void traderRoutes_shouldLogTheReferenceUnderAFixedMessage(
+        MockHttpServletRequestBuilder request, Level level, String message) {
+        List<ILoggingEvent> lines = loggedBy(NotificationController.class, Level.DEBUG, () ->
+            mockMvc.perform(request.header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+                .andExpect(status().isOk()));
+
+        ILoggingEvent line = assertOneLine(lines, level, message);
+        assertThat(keyValues(line)).containsOnly(Map.entry("event.reference", REFERENCE));
+    }
+
+    static Stream<Arguments> traderRoutesLoggingTheReference() {
+        String saveBody = "{\"notification\":{\"referenceNumber\":\"" + REFERENCE + "\"}}";
+        String replaceBody = "{\"notification\":{\"concurrencyToken\":1}}";
+        return Stream.of(
+            Arguments.of(post("/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(saveBody), Level.INFO, "Notification save requested"),
+            Arguments.of(put("/notifications/{referenceNumber}", REFERENCE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replaceBody), Level.INFO, "Notification replace requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/submit", REFERENCE),
+                Level.INFO, "Notification submit requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/amend", REFERENCE),
+                Level.INFO, "Notification amend requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/cancel-amend", REFERENCE),
+                Level.INFO, "Notification amendment cancel requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/soft-delete", REFERENCE),
+                Level.INFO, "Notification soft delete requested"),
+            Arguments.of(get("/notifications/{referenceNumber}/fulfilments", REFERENCE),
+                Level.DEBUG, "Fulfilment view requested")
+        );
     }
 
     static Stream<Arguments> traderRoutesRequiringOrganisationHeader() {

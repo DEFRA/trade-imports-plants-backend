@@ -6,6 +6,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 import java.io.ByteArrayInputStream;
 import java.security.cert.CertificateException;
@@ -49,8 +51,9 @@ public class CertificateLoader {
             ByteArrayInputStream certStream = new ByteArrayInputStream(certData);
             cert = (X509Certificate) cf.generateCertificate(certStream);
 
-            log.info("Successfully loaded certificate: (Subject: {})",
-                cert.getSubjectX500Principal().getName());
+            LogFields.withTenantMessage(
+                    log.atInfo(), NamedValuesText.of("subject", cert.getSubjectX500Principal().getName()))
+                .log("Successfully loaded certificate");
 
         } catch (CertificateException e) {
             log.error("Failed to parse the custom certificate; continuing without it", e);

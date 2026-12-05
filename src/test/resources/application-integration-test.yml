@@ -39,6 +39,7 @@ aws:
 
 # Logging configuration
 logging:
+  config: classpath:logback-integration-test.xml
   level:
     root: INFO
     uk.gov.defra.trade.imports.plants: ${LOG_LEVEL:INFO}
