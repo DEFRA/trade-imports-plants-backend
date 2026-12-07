@@ -22,7 +22,7 @@
     <java.version>25</java.version>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
-    <amazon.awssdk.version>2.59.11</amazon.awssdk.version>
+    <amazon.awssdk.version>2.59.16</amazon.awssdk.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -149,7 +149,7 @@
     <dependency>
       <groupId>org.mock-server</groupId>
       <artifactId>mockserver-client-java</artifactId>
-      <version>9.4.0</version>
+      <version>9.4.1</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -277,7 +277,7 @@
           <dependency>
             <groupId>com.puppycrawl.tools</groupId>
             <artifactId>checkstyle</artifactId>
-            <version>14.4.0</version>
+            <version>14.5.0</version>
           </dependency>
         </dependencies>
         <configuration>
