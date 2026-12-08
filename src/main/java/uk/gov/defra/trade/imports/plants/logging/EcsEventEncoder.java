@@ -27,6 +27,9 @@ import org.slf4j.event.KeyValuePair;
  * a value, the key that came second is not written and the encoder reports a warning to its
  * status manager.
  *
+ * <p>A key-value pair whose key has none of the nested prefixes and is not an {@code error.} key is
+ * not written, and the encoder reports a warning naming the key to its status manager.
+ *
  * <p>A {@link Number} value is written as a JSON number, and a non-finite one as a string. MDC
  * values are strings, so a field CDP types as a number is a key-value pair.
  */

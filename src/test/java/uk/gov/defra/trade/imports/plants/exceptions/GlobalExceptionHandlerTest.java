@@ -4,7 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
@@ -46,7 +46,7 @@ class GlobalExceptionHandlerTest {
     void handleValidationException_shouldReturnBadRequestWithFieldErrors() {
         // Given
         String traceId = "test-trace-123";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
 
         MethodArgumentNotValidException exception = createValidationException(
             new FieldError("notification", "origin", "must not be null"),
@@ -96,7 +96,7 @@ class GlobalExceptionHandlerTest {
     void handleUnreadableRequestBody_shouldReturnBadRequestWithoutEchoingTheParserMessage() {
         // Given
         String traceId = "test-trace-321";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         HttpMessageNotReadableException exception = unreadableRequestBodyException();
 
         // When
@@ -175,7 +175,7 @@ class GlobalExceptionHandlerTest {
     void handleNotFoundException_shouldReturnNotFound() {
         // Given
         String traceId = "test-trace-456";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
 
         // When
@@ -213,7 +213,7 @@ class GlobalExceptionHandlerTest {
     void handleConflictException_shouldReturnConflict() {
         // Given
         String traceId = "test-trace-789";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         ConflictException exception = new ConflictException("Notification with reference DRAFT.IMP.2026.001 already exists");
 
         // When
@@ -251,7 +251,7 @@ class GlobalExceptionHandlerTest {
     void handleException_shouldReturnInternalServerError_forRuntimeException() {
         // Given
         String traceId = "test-trace-999";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         RuntimeException exception = new RuntimeException("Unexpected database error");
 
         // When
@@ -314,7 +314,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleForbiddenException_shouldReturnForbiddenWithDetail() {
         String traceId = "test-trace-forbidden-1";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";
@@ -333,7 +333,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleForbiddenException_shouldLogOneFixedMessageWithTheThrowable() {
-        MDC.put(MDC_TRACE_ID, "test-trace-forbidden-1");
+        MDC.put(TRACE_ID, "test-trace-forbidden-1");
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";

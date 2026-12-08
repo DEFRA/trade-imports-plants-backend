@@ -15,7 +15,7 @@ import org.slf4j.event.KeyValuePair;
 
 class EventWithoutNestedContextTest {
 
-  private static final Map<String, String> FLAT_MDC = Map.of("trace.id", "t-1");
+  private static final Map<String, String> FLAT_MDC = Map.of(LogFields.TRACE_ID, "t-1");
 
   private LoggingEvent original;
   private EventWithoutNestedContext event;

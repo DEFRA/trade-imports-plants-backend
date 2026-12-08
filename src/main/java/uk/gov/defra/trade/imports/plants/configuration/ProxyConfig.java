@@ -59,7 +59,7 @@ public class ProxyConfig {
         } catch (IllegalArgumentException e) {
             LogFields.withTenantMessage(
                     log.atError(),
-                    NamedValuesText.of("proxy", redactCredentials(httpProxy), "error", e.getClass().getSimpleName()))
+                    NamedValuesText.of("proxy", redactCredentials(httpProxy), "exception", e.getClass().getSimpleName()))
                 .log("Failed to parse HTTP_PROXY");
         }
     }

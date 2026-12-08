@@ -65,6 +65,13 @@ public final class CapturedLogs {
     return line;
   }
 
+  public static void assertOnlyRefusalLogged(
+      Class<?> loggerOwner, ThrowingRunnable action, String eventReason) {
+    List<ILoggingEvent> lines = loggedBy(loggerOwner, action);
+    ILoggingEvent line = assertOneLine(lines, Level.WARN, "Refused privileged request");
+    assertThat(keyValues(line)).containsEntry("event.reason", eventReason).hasSize(1);
+  }
+
   public record LoggedLine(String message, String reference, String tenantMessage) {}
 
   public static List<LoggedLine> loggedLinesOf(List<ILoggingEvent> lines) {

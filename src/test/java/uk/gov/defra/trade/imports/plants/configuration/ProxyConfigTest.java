@@ -25,7 +25,7 @@ class ProxyConfigTest {
     }
 
     @Test
-    void configureProxy_unparseableUrl_setsNoProxyAndLogsTheRedactedUrlAndTheErrorType() {
+    void configureProxy_unparseableUrl_setsNoProxyAndLogsTheRedactedUrlAndTheExceptionClass() {
         ReflectionTestUtils.setField(proxyConfig, "httpProxy", "http://proxy-user:s3cret-password@proxy example:3128");
 
         List<ILoggingEvent> events = loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
@@ -33,7 +33,7 @@ class ProxyConfigTest {
         assertThat(System.getProperty("http.proxyHost")).isNull();
         assertThat(events).hasSize(1);
         assertThat(keyValues(events.getFirst()))
-            .containsEntry("tenant.message", "proxy http://***@proxy example:3128, error IllegalArgumentException");
+            .containsEntry("tenant.message", "proxy http://***@proxy example:3128, exception IllegalArgumentException");
         assertThat(events.getFirst().getThrowableProxy()).isNull();
     }
 

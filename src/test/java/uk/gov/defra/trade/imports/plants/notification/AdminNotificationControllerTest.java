@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOnlyRefusalLogged;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
@@ -179,21 +180,22 @@ class AdminNotificationControllerTest {
 
     @ParameterizedTest
     @MethodSource("destructiveRoutes")
-    void destructiveRoutes_shouldReturn401_whenTheAdminSecretIsMissing(MockHttpServletRequestBuilder request)
-        throws Exception {
-        mockMvc.perform(request)
-            .andExpect(status().isUnauthorized());
-
+    void destructiveRoutes_shouldReturn401AndLogTheRefusal_whenTheAdminSecretIsMissing(
+        MockHttpServletRequestBuilder request) {
+        assertOnlyRefusalLogged(AdminSecretFilter.class, () ->
+            mockMvc.perform(request).andExpect(status().isUnauthorized()),
+            "admin-secret-header-absent");
         verifyNoInteractions(notificationService);
     }
 
     @ParameterizedTest
     @MethodSource("destructiveRoutes")
-    void destructiveRoutes_shouldReturn401_whenTheAdminSecretDoesNotMatch(MockHttpServletRequestBuilder request)
-        throws Exception {
-        mockMvc.perform(request.header(AdminSecretFilter.HEADER_NAME, "not-the-secret"))
-            .andExpect(status().isUnauthorized());
-
+    void destructiveRoutes_shouldReturn401AndLogTheRefusal_whenTheAdminSecretDoesNotMatch(
+        MockHttpServletRequestBuilder request) {
+        assertOnlyRefusalLogged(AdminSecretFilter.class, () ->
+            mockMvc.perform(request.header(AdminSecretFilter.HEADER_NAME, "not-the-secret"))
+                .andExpect(status().isUnauthorized()),
+            "admin-secret-mismatch");
         verifyNoInteractions(notificationService);
     }
 

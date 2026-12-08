@@ -73,12 +73,22 @@ describe('checkLogs', () => {
     assert.equal(checked, 0)
   })
 
-  test('Should count a line that is not valid JSON as checked and report one problem naming its source and line', () => {
+  test('Should report a line that is not valid JSON', () => {
     const { checked, problems } = checkOne('{not json')
 
     assert.equal(checked, 1)
     assert.equal(problems.length, 1)
-    assert.ok(problems[0].startsWith('unit.log:1 "{not json"'))
+    assert.match(problems[0], /^unit\.log:1 "\{not json": dropped \S+$/)
+  })
+
+  test('Should report a line whose key holds an invalid escape', () => {
+    const { problems } = checkOne('{"a\\xZ":1,"message":"m"}')
+
+    assert.equal(problems.length, 1)
+    assert.match(
+      problems[0],
+      /^unit\.log:1 "\{"a\\xZ":1,"message":"m"\}": dropped \S+$/
+    )
   })
 
   test('Should find no problem in a health check line', () => {
