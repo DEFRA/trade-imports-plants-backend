@@ -26,7 +26,8 @@ public final class LogFields {
   }
 
   /** Adds the text {@link NamedValuesText#of} wrote to the line as its tenant message. */
-  public static LoggingEventBuilder withTenantMessage(LoggingEventBuilder line, String tenantMessage) {
-    return line.addKeyValue(TENANT_MESSAGE, tenantMessage);
+  public static LoggingEventBuilder withTenantMessage(
+      LoggingEventBuilder line, String tenantMessage) {
+    return tenantMessage == null ? line : line.addKeyValue(TENANT_MESSAGE, tenantMessage);
   }
 }
