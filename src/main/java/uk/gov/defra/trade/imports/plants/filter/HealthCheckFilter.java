@@ -6,10 +6,6 @@ import ch.qos.logback.core.spi.FilterReply;
 
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.URL_PATH;
 
-/**
- * Logback filter that excludes health check endpoint requests from logs to reduce noise.
- * Checks if the MDC contains a url.path field that includes "/health".
- */
 public class HealthCheckFilter extends Filter<ILoggingEvent> {
 
     @Override
