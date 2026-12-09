@@ -15,10 +15,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import uk.gov.defra.trade.imports.plants.logging.LogFields;
 
-/**
- * Servlet filter that protects privileged endpoints by requiring a shared secret header.
- * Applied to the routes {@link AdminNotificationRoutes#isSecretProtectedRoute} names.
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @Slf4j
