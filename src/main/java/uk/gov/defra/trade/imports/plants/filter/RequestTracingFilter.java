@@ -14,10 +14,6 @@ import static uk.gov.defra.trade.imports.plants.logging.LogFields.HTTP_REQUEST_M
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.URL_PATH;
 
-/**
- * Servlet filter that populates the MDC with the request's trace ID, method and path for ECS
- * structured logging, and clears it when the request ends.
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestTracingFilter implements Filter {
