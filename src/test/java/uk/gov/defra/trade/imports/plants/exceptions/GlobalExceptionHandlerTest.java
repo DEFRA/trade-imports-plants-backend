@@ -26,6 +26,7 @@ import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
 class GlobalExceptionHandlerTest {
 
@@ -117,6 +118,26 @@ class GlobalExceptionHandlerTest {
 
         assertThat(exception.getMessage()).contains(parserMessageMarkers);
         assertThat(problemDetail.getDetail()).doesNotContain(parserMessageMarkers);
+    }
+
+    @Test
+    void handleUnreadableRequestBody_shouldLogTheStandInWithoutTheParserMessage() {
+        HttpMessageNotReadableException exception = unreadableRequestBodyException();
+
+        List<ILoggingEvent> lines =
+            loggedBy(
+                GlobalExceptionHandler.class,
+                Level.WARN,
+                () -> exceptionHandler.handleUnreadableRequestBody(exception));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Unreadable request body");
+        assertThat(line.getThrowableProxy().getClassName())
+            .isEqualTo(ExceptionWithoutInput.class.getName());
+        assertThat(line.getThrowableProxy().getMessage())
+            .isEqualTo("Exception whose message can quote its input: "
+                + HttpMessageNotReadableException.class.getName());
+        assertThat(line.getThrowableProxy().getCause()).isNull();
+        assertThat(line.getThrowableProxy().getMessage()).doesNotContain("1999-07-04T00:00:00Z");
     }
 
     @Test

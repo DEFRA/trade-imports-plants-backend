@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
 /**
  * Turns application exceptions into RFC 7807 {@link ProblemDetail} responses that carry the
@@ -69,7 +70,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadableRequestBody(HttpMessageNotReadableException ex) {
-        log.warn("Unreadable request body", ex);
+        log.warn("Unreadable request body", ExceptionWithoutInput.standingInFor(ex));
 
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
