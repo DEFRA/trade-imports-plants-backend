@@ -64,7 +64,8 @@ public class AdminNotificationController {
             return ResponseEntity.badRequest().build();
         }
         LogFields.withTenantMessage(
-                log.atInfo(), NamedValuesText.of("notificationCount", referenceNumbers.size()))
+                log.atInfo(), NamedValuesText.of("referenceNumbers", referenceNumbers))
+            .addKeyValue(LogFields.USER_ID, userId)
             .log("Delete of notifications requested");
         notificationService.deleteByReferenceNumbers(referenceNumbers, new AuditContext(traceId, userId));
         return ResponseEntity.noContent().build();
@@ -80,7 +81,7 @@ public class AdminNotificationController {
     public ResponseEntity<DeleteAllResponse> deleteAll(
         @RequestHeader(NotificationController.HEADER_TRACE_ID) String traceId,
         @RequestHeader(NotificationController.HEADER_USER_ID) String userId) {
-        log.info("Delete of all notifications requested");
+        log.atInfo().addKeyValue(LogFields.USER_ID, userId).log("Delete of all notifications requested");
         int notificationsDeleted = notificationService.deleteAll(new AuditContext(traceId, userId));
         return ResponseEntity.ok(new DeleteAllResponse(notificationsDeleted));
     }

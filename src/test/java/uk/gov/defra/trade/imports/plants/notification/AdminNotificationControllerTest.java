@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.plants.notification;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
@@ -11,8 +12,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOnlyRefusalLogged;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.stream.Stream;
@@ -91,6 +97,24 @@ class AdminNotificationControllerTest {
     }
 
     @Test
+    void delete_shouldLogTheReferenceNumbersAndTheUserWhoAsked() throws Exception {
+        List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
+            mockMvc.perform(delete("/notifications")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                    .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                    .header(NotificationController.HEADER_USER_ID, "user-1")
+                    .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
+                .andExpect(status().isNoContent()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Delete of notifications requested");
+        assertThat(keyValues(line))
+            .containsOnlyKeys("tenant.message", "user.id")
+            .containsEntry("tenant.message", "referenceNumbers " + REFERENCE)
+            .containsEntry("user.id", "user-1");
+    }
+
+    @Test
     void delete_shouldReturn400_whenTheReferenceListIsNull() throws Exception {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -154,6 +178,21 @@ class AdminNotificationControllerTest {
             .andExpect(jsonPath("$.notificationsDeleted").value(4231));
 
         verify(notificationService).deleteAll(new AuditContext("trace-1", "user-1"));
+    }
+
+    @Test
+    void deleteAll_shouldLogTheUserWhoAsked() throws Exception {
+        when(notificationService.deleteAll(new AuditContext("trace-1", "user-1"))).thenReturn(4231);
+
+        List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
+            mockMvc.perform(delete("/notifications/all")
+                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
+                    .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                    .header(NotificationController.HEADER_USER_ID, "user-1"))
+                .andExpect(status().isOk()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Delete of all notifications requested");
+        assertThat(keyValues(line)).containsOnlyKeys("user.id").containsEntry("user.id", "user-1");
     }
 
     @Test
