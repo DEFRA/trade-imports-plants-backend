@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
-import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.ThrowingRunnable;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.ThrowingRunnable;
 
 class EcsEventEncoderTest {
 
