@@ -23,9 +23,9 @@ import uk.gov.defra.trade.imports.plants.exceptions.ProblemDetailsFactory;
 import uk.gov.defra.trade.imports.plants.logging.LogFields;
 
 /**
- * Trader-facing notification routes require {@code Trade-Imports-Organisation-Id}.
- * The routes {@link AdminNotificationRoutes#isAdminNotificationRoute} names are excluded,
- * because an admin caller acts across organisations rather than within one.
+ * Requires {@code Trade-Imports-Organisation-Id} on every {@code /notifications} route except those
+ * {@link AdminNotificationRoutes#isAdminNotificationRoute} names, and answers 400 when it is missing
+ * or blank.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
