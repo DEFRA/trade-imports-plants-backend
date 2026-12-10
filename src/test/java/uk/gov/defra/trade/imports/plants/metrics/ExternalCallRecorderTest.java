@@ -62,7 +62,7 @@ class ExternalCallRecorderTest {
   }
 
   @Test
-  void recordFailure_shouldLogOneWarnLineWithTheEventFieldsAndTheThrowable() {
+  void recordFailure_shouldLogOneWarnLineWithTheEventFieldsAndTheThrowable_whenTheCallThrew() {
     IllegalStateException cause = new IllegalStateException("The collection does not exist");
 
     List<ILoggingEvent> lines =
