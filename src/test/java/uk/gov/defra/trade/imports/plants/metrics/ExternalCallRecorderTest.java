@@ -17,6 +17,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ExternalCallRecorderTest {
@@ -61,7 +62,7 @@ class ExternalCallRecorderTest {
   }
 
   @Test
-  void recordFailure_shouldLogOneWarnLineWithTheThrowableAndNoErrorKeyValues() {
+  void recordFailure_shouldLogOneWarnLineWithTheEventFieldsAndTheThrowable() {
     IllegalStateException cause = new IllegalStateException("The collection does not exist");
 
     List<ILoggingEvent> lines =
@@ -72,9 +73,11 @@ class ExternalCallRecorderTest {
     ILoggingEvent line =
         assertOneLine(lines, Level.WARN, "External call completed");
     assertThat(keyValues(line))
-        .containsEntry("event.action", "mongodb/find")
-        .containsEntry("event.outcome", "failure")
-        .doesNotContainKeys("error.type", "error.message");
+        .containsExactly(
+            Map.entry("event.category", "external-call"),
+            Map.entry("event.action", "mongodb/find"),
+            Map.entry("event.outcome", "failure"),
+            Map.entry("event.duration", 4_000_000L));
     assertThrowable(line, "java.lang.IllegalStateException", "The collection does not exist");
   }
 }
