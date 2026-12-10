@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <included>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <filter class="uk.gov.defra.trade.imports.plants.filter.HealthCheckFilter"/>
+        <filter class="uk.gov.defra.trade.imports.plants.logging.HealthCheckLogFilter"/>
 
         <encoder class="uk.gov.defra.trade.imports.plants.logging.EcsEventEncoder">
             <serviceVersion>${service.version}</serviceVersion>

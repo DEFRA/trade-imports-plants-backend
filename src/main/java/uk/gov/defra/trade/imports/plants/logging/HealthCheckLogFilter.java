@@ -1,4 +1,4 @@
-package uk.gov.defra.trade.imports.plants.filter;
+package uk.gov.defra.trade.imports.plants.logging;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.filter.Filter;
@@ -6,7 +6,7 @@ import ch.qos.logback.core.spi.FilterReply;
 
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.URL_PATH;
 
-public class HealthCheckFilter extends Filter<ILoggingEvent> {
+public class HealthCheckLogFilter extends Filter<ILoggingEvent> {
 
     @Override
     public FilterReply decide(ILoggingEvent event) {
