@@ -57,6 +57,8 @@ class NotificationControllerTest {
 
     private static final String REFERENCE = "GBN-HRP-26-ABC123";
     private static final Instant SUBMITTED_AT = Instant.parse("2026-07-14T10:30:15Z");
+    private static final String REPLACE_NOTIFICATION_FIELD = "\"notification\":{\"concurrencyToken\":1}";
+    private static final String REPLACE_BODY = "{" + REPLACE_NOTIFICATION_FIELD + "}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -301,6 +303,68 @@ class NotificationControllerTest {
     }
 
     @ParameterizedTest
+    @MethodSource("traderWriteRoutesCarryingAnActor")
+    void traderWriteRoutes_shouldLogTheActorsIdAsUserId(
+        MockHttpServletRequestBuilder request, String message) {
+        List<ILoggingEvent> lines = loggedBy(NotificationController.class, () ->
+            mockMvc.perform(request.header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+                .andExpect(status().isOk()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.INFO, message);
+        assertThat(keyValues(line)).containsEntry("user.id", "user-1");
+    }
+
+    static Stream<Arguments> traderWriteRoutesCarryingAnActor() {
+        String actor = "{\"id\":\"user-1\"}";
+        String saveBody = "{\"notification\":{},\"actor\":" + actor + "}";
+        String replaceBody = "{" + REPLACE_NOTIFICATION_FIELD + ",\"actor\":" + actor + "}";
+        return Stream.of(
+            Arguments.of(post("/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(saveBody), "Notification save requested"),
+            Arguments.of(replaceRequest(replaceBody), "Notification replace requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/copy", REFERENCE)
+                .param("concurrencyToken", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(actor), "Notification copy requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/submit", REFERENCE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(actor), "Notification submit requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/amend", REFERENCE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(actor), "Notification amend requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/cancel-amend", REFERENCE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(actor), "Notification amendment cancel requested"),
+            Arguments.of(post("/notifications/{referenceNumber}/soft-delete", REFERENCE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(actor), "Notification soft delete requested")
+        );
+    }
+
+    @Test
+    void findDashboardPage_shouldLogThePageSortAndReferenceUnderAFixedMessage() {
+        List<ILoggingEvent> lines = loggedBy(NotificationController.class, Level.DEBUG, () ->
+            mockMvc.perform(get("/notifications")
+                    .queryParam("page", "2")
+                    .queryParam("sort", "createdAt,asc")
+                    .queryParam("referenceNumber", REFERENCE)
+                    .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+                .andExpect(status().isOk()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.DEBUG, "Dashboard page requested");
+        assertThat(keyValues(line))
+            .containsOnly(Map.entry(
+                "tenant.message", "page 2, sort createdAt,asc, referenceNumber " + REFERENCE));
+    }
+
+    private static MockHttpServletRequestBuilder replaceRequest(String body) {
+        return put("/notifications/{referenceNumber}", REFERENCE)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body);
+    }
+
+    @ParameterizedTest
     @MethodSource("traderRoutesLoggingTheReference")
     void traderRoutes_shouldLogTheReferenceUnderAFixedMessage(
         MockHttpServletRequestBuilder request, Level level, String message) {
@@ -314,14 +378,11 @@ class NotificationControllerTest {
 
     static Stream<Arguments> traderRoutesLoggingTheReference() {
         String saveBody = "{\"notification\":{\"referenceNumber\":\"" + REFERENCE + "\"}}";
-        String replaceBody = "{\"notification\":{\"concurrencyToken\":1}}";
         return Stream.of(
             Arguments.of(post("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(saveBody), Level.INFO, "Notification save requested"),
-            Arguments.of(put("/notifications/{referenceNumber}", REFERENCE)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(replaceBody), Level.INFO, "Notification replace requested"),
+            Arguments.of(replaceRequest(REPLACE_BODY), Level.INFO, "Notification replace requested"),
             Arguments.of(post("/notifications/{referenceNumber}/submit", REFERENCE),
                 Level.INFO, "Notification submit requested"),
             Arguments.of(post("/notifications/{referenceNumber}/amend", REFERENCE),
@@ -337,7 +398,6 @@ class NotificationControllerTest {
 
     static Stream<Arguments> traderRoutesRequiringOrganisationHeader() {
         String createBody = "{\"notification\":{}}";
-        String replaceBody = "{\"notification\":{\"concurrencyToken\":1}}";
         return Stream.of(
             Arguments.of(get("/notifications")),
             Arguments.of(get("/notifications").header(
@@ -350,9 +410,7 @@ class NotificationControllerTest {
                 .content(createBody)
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, "   ")),
             Arguments.of(get("/notifications/{referenceNumber}/fulfilments", REFERENCE)),
-            Arguments.of(put("/notifications/{referenceNumber}", REFERENCE)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(replaceBody)),
+            Arguments.of(replaceRequest(REPLACE_BODY)),
             Arguments.of(post("/notifications/{referenceNumber}/copy", REFERENCE).param("concurrencyToken", "1")),
             Arguments.of(post("/notifications/{referenceNumber}/submit", REFERENCE)),
             Arguments.of(post("/notifications/{referenceNumber}/amend", REFERENCE)),

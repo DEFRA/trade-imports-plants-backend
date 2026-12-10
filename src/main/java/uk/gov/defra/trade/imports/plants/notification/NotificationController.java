@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,11 +29,7 @@ import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
 import uk.gov.defra.trade.imports.plants.logging.LogFields;
 import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
-/**
- * Notification endpoints for the plants journey.
- *
- * <p>Write requests may carry an {@link ActorRequest}, which is ignored.
- */
+/** Notification endpoints for the plants journey. */
 @RestController
 @RequestMapping("/notifications")
 @Tag(name = "Notification API", description = "CRUD operations for the notification in the plants journey")
@@ -41,7 +38,6 @@ import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 @Validated
 public class NotificationController {
 
-    public static final String HEADER_TRACE_ID = "x-cdp-request-id";
     public static final String HEADER_USER_ID = "User-Id";
 
     private final NotificationService notificationService;
@@ -55,7 +51,10 @@ public class NotificationController {
         @Valid @RequestBody SaveNotificationDto saveNotificationDto,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
         NotificationDto notificationDto = saveNotificationDto.getNotification();
-        logRequest("Notification save requested", notificationDto.getReferenceNumber());
+        logRequest(
+            "Notification save requested",
+            notificationDto.getReferenceNumber(),
+            saveNotificationDto.getActor());
         return ResponseEntity.ok(notificationService.saveNotification(notificationDto, organisationId));
     }
 
@@ -74,7 +73,7 @@ public class NotificationController {
         @Pattern(regexp = ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN) @PathVariable String referenceNumber,
         @Valid @RequestBody SaveNotificationDto saveNotificationDto,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        logRequest("Notification replace requested", referenceNumber);
+        logRequest("Notification replace requested", referenceNumber, saveNotificationDto.getActor());
         return ResponseEntity.ok(
             notificationService.replace(referenceNumber, saveNotificationDto.getNotification(), organisationId));
     }
@@ -94,10 +93,11 @@ public class NotificationController {
         @RequestParam Long concurrencyToken,
         @RequestBody(required = false) ActorRequest actorRequest,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        LogFields.withTenantMessage(
-                LogFields.withReference(log.atInfo(), referenceNumber),
-                NamedValuesText.of("expectedConcurrencyToken", concurrencyToken))
-            .log("Notification copy requested");
+        logRequest(
+            "Notification copy requested",
+            referenceNumber,
+            actorRequest,
+            NamedValuesText.of("expectedConcurrencyToken", concurrencyToken));
         return ResponseEntity.ok(
             notificationService.copyNotification(referenceNumber, concurrencyToken, organisationId));
     }
@@ -116,7 +116,7 @@ public class NotificationController {
         @Pattern(regexp = ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN) @PathVariable String referenceNumber,
         @RequestBody(required = false) ActorRequest actorRequest,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        logRequest("Notification submit requested", referenceNumber);
+        logRequest("Notification submit requested", referenceNumber, actorRequest);
         return ResponseEntity.ok(notificationService.submitNotification(referenceNumber, organisationId));
     }
 
@@ -134,7 +134,7 @@ public class NotificationController {
         @Pattern(regexp = ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN) @PathVariable String referenceNumber,
         @RequestBody(required = false) ActorRequest actorRequest,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        logRequest("Notification amend requested", referenceNumber);
+        logRequest("Notification amend requested", referenceNumber, actorRequest);
         return ResponseEntity.ok(notificationService.amendNotification(referenceNumber, organisationId));
     }
 
@@ -152,7 +152,7 @@ public class NotificationController {
         @Pattern(regexp = ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN) @PathVariable String referenceNumber,
         @RequestBody(required = false) ActorRequest actorRequest,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        logRequest("Notification amendment cancel requested", referenceNumber);
+        logRequest("Notification amendment cancel requested", referenceNumber, actorRequest);
         return ResponseEntity.ok(notificationService.cancelAmendNotification(referenceNumber, organisationId));
     }
 
@@ -208,11 +208,22 @@ public class NotificationController {
         @Pattern(regexp = ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN) @PathVariable String referenceNumber,
         @RequestBody(required = false) ActorRequest actorRequest,
         @RequestHeader(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER) String organisationId) {
-        logRequest("Notification soft delete requested", referenceNumber);
+        logRequest("Notification soft delete requested", referenceNumber, actorRequest);
         return ResponseEntity.ok(notificationService.softDeleteNotification(referenceNumber, organisationId));
     }
 
-    private static void logRequest(String message, String referenceNumber) {
-        LogFields.withReference(log.atInfo(), referenceNumber).log(message);
+    private static void logRequest(String message, String referenceNumber, ActorRequest actor) {
+        logRequest(message, referenceNumber, actor, null);
+    }
+
+    private static void logRequest(
+        String message, String referenceNumber, ActorRequest actor, String tenantMessage) {
+        LoggingEventBuilder line =
+            LogFields.withTenantMessage(LogFields.withReference(log.atInfo(), referenceNumber), tenantMessage);
+        LogFields.withUserId(line, userIdOf(actor)).log(message);
+    }
+
+    private static String userIdOf(ActorRequest actor) {
+        return actor != null ? actor.getId() : null;
     }
 }

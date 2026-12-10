@@ -4,6 +4,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOnlyRefusalLogged;
+import static uk.gov.defra.trade.imports.plants.testsupport.TraceHeaderTestSupport.TRACE_ID_HEADER;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +30,7 @@ class AdminSecretFilterUnconfiguredTest {
     void deleteAll_shouldReturn401_whenTheServiceHasNoAdminSecretConfigured() throws Exception {
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, "any-secret-at-all")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isUnauthorized());
 
@@ -39,7 +40,7 @@ class AdminSecretFilterUnconfiguredTest {
     @Test
     void deleteAll_shouldReturn401_whenTheServiceHasNoAdminSecretAndNoneIsOffered() throws Exception {
         mockMvc.perform(delete("/notifications/all")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isUnauthorized());
 
@@ -50,7 +51,7 @@ class AdminSecretFilterUnconfiguredTest {
     void deleteAll_shouldLogTheRefusalUnderAFixedMessageWithItsReasonInEventReason() {
         assertOnlyRefusalLogged(AdminSecretFilter.class, () ->
             mockMvc.perform(delete("/notifications/all")
-                    .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                    .header(TRACE_ID_HEADER, "trace-1")
                     .header(NotificationController.HEADER_USER_ID, "user-1"))
                 .andExpect(status().isUnauthorized()),
             "admin-secret-not-configured");

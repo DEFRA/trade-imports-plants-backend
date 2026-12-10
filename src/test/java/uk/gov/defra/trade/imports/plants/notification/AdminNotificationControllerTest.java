@@ -16,6 +16,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertO
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOnlyRefusalLogged;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
+import static uk.gov.defra.trade.imports.plants.testsupport.TraceHeaderTestSupport.TRACE_ID_HEADER;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -87,7 +88,7 @@ class AdminNotificationControllerTest {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
             .andExpect(status().isNoContent());
@@ -102,7 +103,7 @@ class AdminNotificationControllerTest {
             mockMvc.perform(delete("/notifications")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                    .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                    .header(TRACE_ID_HEADER, "trace-1")
                     .header(NotificationController.HEADER_USER_ID, "user-1")
                     .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
                 .andExpect(status().isNoContent()));
@@ -119,7 +120,7 @@ class AdminNotificationControllerTest {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content("null"))
             .andExpect(status().isBadRequest());
@@ -132,7 +133,7 @@ class AdminNotificationControllerTest {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content("[]"))
             .andExpect(status().isBadRequest());
@@ -148,7 +149,7 @@ class AdminNotificationControllerTest {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
             .andExpect(status().isNotFound());
@@ -159,7 +160,7 @@ class AdminNotificationControllerTest {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
             .andExpect(status().isBadRequest());
 
@@ -172,7 +173,7 @@ class AdminNotificationControllerTest {
 
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(4231));
@@ -187,7 +188,7 @@ class AdminNotificationControllerTest {
         List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
             mockMvc.perform(delete("/notifications/all")
                     .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                    .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                    .header(TRACE_ID_HEADER, "trace-1")
                     .header(NotificationController.HEADER_USER_ID, "user-1"))
                 .andExpect(status().isOk()));
 
@@ -201,7 +202,7 @@ class AdminNotificationControllerTest {
 
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(0));
@@ -211,7 +212,7 @@ class AdminNotificationControllerTest {
     void deleteAll_shouldReturn400_whenTheUserIdHeaderIsMissing() throws Exception {
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1"))
+                .header(TRACE_ID_HEADER, "trace-1"))
             .andExpect(status().isBadRequest());
 
         verifyNoInteractions(notificationService);
@@ -250,11 +251,11 @@ class AdminNotificationControllerTest {
         return Stream.of(
             Arguments.of(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content("[\"" + REFERENCE + "\"]")),
             Arguments.of(delete("/notifications/all")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
         );
     }
@@ -264,11 +265,11 @@ class AdminNotificationControllerTest {
             Arguments.of(get("/notifications/reference-numbers")),
             Arguments.of(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content("[\"" + REFERENCE + "\"]")),
             Arguments.of(delete("/notifications/all")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(TRACE_ID_HEADER, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
         );
     }
