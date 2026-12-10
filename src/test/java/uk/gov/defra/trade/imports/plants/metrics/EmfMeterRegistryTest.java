@@ -1,6 +1,8 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertThrowable;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.dimensionSetsOf;
@@ -24,10 +26,12 @@ import io.micrometer.core.instrument.binder.BaseUnits;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 class EmfMeterRegistryTest {
 
@@ -215,19 +219,22 @@ class EmfMeterRegistryTest {
 
   @Test
   void publish_shouldLogTheMeterWithItsTagsAndTheCause_whenItCannotBePublished() {
-    Counter.builder("bad.dimension").tag("action", " ").register(registry).increment();
+    Counter counter = Counter.builder("bad.dimension").tag("action", " ").register(registry);
+    counter.increment();
     clock.add(STEP);
 
-    List<ILoggingEvent> lines = loggedBy(EmfMeterRegistry.class, Level.WARN, registry::publish);
+    ILoggingEvent line =
+        assertOneLine(
+            loggedBy(EmfMeterRegistry.class, Level.WARN, registry::publish),
+            Level.WARN,
+            "Could not publish meter");
 
-    assertThat(lines).hasSize(1);
-    ILoggingEvent line = lines.getFirst();
-    assertThat(line.getLevel()).isEqualTo(Level.WARN);
-    assertThat(line.getFormattedMessage())
-        .isEqualTo("Could not publish meter");
-    assertThat(keyValues(line).get("tenant.message").toString())
-        .contains("bad.dimension", "action");
-    assertThat(line.getThrowableProxy()).isNotNull();
+    assertThat(keyValues(line))
+        .containsOnly(Map.entry("tenant.message", NamedValuesText.of("meter", counter.getId())));
+    assertThrowable(
+        line,
+        "software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException",
+        "Dimension value cannot be empty");
   }
 
   @Test
