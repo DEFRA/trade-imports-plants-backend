@@ -28,6 +28,7 @@ import org.testcontainers.containers.MockServerContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
+import uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
 import uk.gov.defra.trade.imports.plants.notification.SaveNotificationDto;
@@ -52,8 +53,8 @@ abstract class IntegrationBase {
   @Autowired
   protected ObjectMapper objectMapper;
 
-  @Value("${cdp.tracing.header-name}")
-  private String traceIdHeader;
+  @Value(RequestTracingFilter.TRACE_ID_HEADER_PROPERTY)
+  protected String traceIdHeader;
 
   private MockServerClient mockServerClient;
 

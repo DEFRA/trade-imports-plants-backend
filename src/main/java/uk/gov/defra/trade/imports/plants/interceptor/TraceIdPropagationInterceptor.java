@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.plants.interceptor;
 
+import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.TRACE_ID_HEADER_PROPERTY;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
 
 import java.io.IOException;
@@ -14,10 +15,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class TraceIdPropagationInterceptor implements ClientHttpRequestInterceptor {
 
-  private final String headerName;
-  
-  public TraceIdPropagationInterceptor(@Value("${cdp.tracing.header-name}") String headerName) {
-      this.headerName = headerName;
+  private final String traceIdHeaderName;
+
+  public TraceIdPropagationInterceptor(@Value(TRACE_ID_HEADER_PROPERTY) String traceIdHeaderName) {
+      this.traceIdHeaderName = traceIdHeaderName;
   }
   
   @Override
@@ -25,7 +26,7 @@ public class TraceIdPropagationInterceptor implements ClientHttpRequestIntercept
       HttpRequest request, byte[] body, ClientHttpRequestExecution execution) throws IOException {
     String traceId = MDC.get(TRACE_ID);
     if (traceId != null && !traceId.isBlank()) {
-      request.getHeaders().set(headerName, traceId);
+      request.getHeaders().set(traceIdHeaderName, traceId);
     }
     return execution.execute(request, body);
   }

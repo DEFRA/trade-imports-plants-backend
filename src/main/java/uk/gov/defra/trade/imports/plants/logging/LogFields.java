@@ -9,8 +9,8 @@ public final class LogFields {
 
   public static final String EVENT_REFERENCE = "event.reference";
   public static final String EVENT_REASON = "event.reason";
-  public static final String TENANT_MESSAGE = "tenant.message";
   public static final String USER_ID = "user.id";
+  public static final String TENANT_MESSAGE = "tenant.message";
   public static final String HTTP_REQUEST_METHOD = "http.request.method";
   public static final String URL_PATH = "url.path";
   public static final String TRACE_ID = "trace.id";
@@ -18,8 +18,14 @@ public final class LogFields {
   public static final String EVENT_ACTION = "event.action";
   public static final String EVENT_OUTCOME = "event.outcome";
   public static final String EVENT_DURATION = "event.duration";
+  public static final String HTTP_RESPONSE_STATUS_CODE = "http.response.status_code";
 
   private LogFields() {}
+
+  /** Adds the user id to the line, unless the id is null. */
+  public static LoggingEventBuilder withUserId(LoggingEventBuilder line, String userId) {
+    return userId == null ? line : line.addKeyValue(USER_ID, userId);
+  }
 
   /** Adds the notification reference to the line, unless the reference is null. */
   public static LoggingEventBuilder withReference(LoggingEventBuilder line, String referenceNumber) {

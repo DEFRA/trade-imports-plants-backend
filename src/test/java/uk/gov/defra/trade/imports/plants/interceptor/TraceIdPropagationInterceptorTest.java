@@ -24,10 +24,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
-import static uk.gov.defra.trade.imports.plants.notification.NotificationController.HEADER_TRACE_ID;
 
 @ExtendWith(MockitoExtension.class)
 class TraceIdPropagationInterceptorTest {
+
+  private static final String TRACE_ID_HEADER = "x-configured-trace-header";
 
   @Mock private HttpRequest request;
 
@@ -44,7 +45,7 @@ class TraceIdPropagationInterceptorTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    interceptor = new TraceIdPropagationInterceptor(HEADER_TRACE_ID);
+    interceptor = new TraceIdPropagationInterceptor(TRACE_ID_HEADER);
     headers = new HttpHeaders();
     lenient().when(request.getHeaders()).thenReturn(headers);
     lenient().when(execution.execute(any(HttpRequest.class), any(byte[].class))).thenReturn(response);
@@ -63,7 +64,7 @@ class TraceIdPropagationInterceptorTest {
 
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
-    assertThat(headers.get(HEADER_TRACE_ID)).isNotNull().containsExactly(expectedTraceId);
+    assertThat(headers.get(TRACE_ID_HEADER)).isNotNull().containsExactly(expectedTraceId);
     verify(execution).execute(request, body);
     assertThat(actualResponse).isSameAs(response);
   }
@@ -80,7 +81,7 @@ class TraceIdPropagationInterceptorTest {
 
     ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
-    assertThat(headers.get(HEADER_TRACE_ID)).isNull();
+    assertThat(headers.get(TRACE_ID_HEADER)).isNull();
     verify(execution).execute(request, body);
     assertThat(actualResponse).isSameAs(response);
   }
@@ -99,13 +100,13 @@ class TraceIdPropagationInterceptorTest {
 
   @Test
   void intercept_shouldOverwriteExistingHeader_whenTraceIdExists() throws IOException {
-    headers.set(HEADER_TRACE_ID, "old-trace-id");
+    headers.set(TRACE_ID_HEADER, "old-trace-id");
     String newTraceId = "new-trace-id-67890";
     MDC.put(TRACE_ID, newTraceId);
     byte[] body = new byte[0];
 
     interceptor.intercept(request, body, execution);
 
-    assertThat(headers.get(HEADER_TRACE_ID)).containsExactly(newTraceId);
+    assertThat(headers.get(TRACE_ID_HEADER)).containsExactly(newTraceId);
   }
 }
