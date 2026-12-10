@@ -8,9 +8,12 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedLinesOf;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +21,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TimeZone;
 import org.bson.Document;
@@ -726,5 +730,49 @@ class NotificationServiceTest {
             .isInstanceOf(ForbiddenException.class)
             .hasMessageContaining(REFERENCE)
             .hasMessageContaining(ORGANISATION_ID);
+    }
+
+    private static void assertOnlyAccessDeniedLogged(ThrowingRunnable action) {
+        ILoggingEvent line = assertOneLine(
+            loggedBy(NotificationService.class, action), Level.WARN, "Trader notification access denied");
+        assertThat(keyValues(line)).containsOnly(
+            Map.entry("event.reference", REFERENCE),
+            Map.entry("event.reason", "notification-belongs-to-another-organisation"));
+    }
+
+    @Test
+    void findFulfilmentsView_shouldLogTheRefusal_whenReferenceBelongsToAnotherOrganisation() {
+        when(notificationRepository.findFulfilmentsViewByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(true);
+
+        assertOnlyAccessDeniedLogged(() -> assertThatThrownBy(
+            () -> notificationService.findFulfilmentsView(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(ForbiddenException.class));
+    }
+
+    @Test
+    void submitNotification_shouldLogTheRefusal_whenReferenceBelongsToAnotherOrganisation() {
+        when(notificationRepository.findByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(true);
+
+        assertOnlyAccessDeniedLogged(() -> assertThatThrownBy(
+            () -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
+    @Test
+    void copyNotification_shouldLogTheReferenceUnderAFixedMessage() {
+        repositoryHolds(stored(NotificationStatus.DRAFT));
+        repositoryEchoesSaves();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationService.class,
+            () -> notificationService.copyNotification(REFERENCE, 2L, ORGANISATION_ID));
+
+        ILoggingEvent copying = lines.getFirst();
+        assertThat(copying.getLevel()).isEqualTo(Level.INFO);
+        assertThat(copying.getFormattedMessage()).isEqualTo("Copying notification");
+        assertThat(keyValues(copying)).containsOnly(Map.entry("event.reference", REFERENCE));
     }
 }

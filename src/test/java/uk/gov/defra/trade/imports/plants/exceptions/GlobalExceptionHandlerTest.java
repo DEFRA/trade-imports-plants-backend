@@ -302,19 +302,17 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleForbiddenException_shouldLogOneFixedMessageWithTheThrowable() {
-        MDC.put(TRACE_ID, "test-trace-forbidden-1");
-        String detail =
-            "Cannot read fulfilments for notification with reference number: "
-                + "GBN-DP-26-ABC001 organisationId: 5900002";
+        ForbiddenException refusal = new ForbiddenException("Cannot read fulfilments");
 
         List<ILoggingEvent> lines =
             loggedBy(
                 GlobalExceptionHandler.class,
                 Level.WARN,
-                () -> exceptionHandler.handleForbiddenException(new ForbiddenException(detail)));
+                () -> exceptionHandler.handleForbiddenException(refusal));
 
         ILoggingEvent line = assertOneLine(lines, Level.WARN, "Forbidden");
-        assertThat(line.getThrowableProxy().getMessage()).isEqualTo(detail);
+        assertThat(line.getThrowableProxy().getClassName())
+            .isEqualTo(ForbiddenException.class.getName());
     }
 
     @Test
