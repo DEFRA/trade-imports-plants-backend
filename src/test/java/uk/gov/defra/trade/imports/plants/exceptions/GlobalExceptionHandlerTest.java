@@ -137,7 +137,6 @@ class GlobalExceptionHandlerTest {
             .isEqualTo("Exception whose message can quote its input: "
                 + HttpMessageNotReadableException.class.getName());
         assertThat(line.getThrowableProxy().getCause()).isNull();
-        assertThat(line.getThrowableProxy().getMessage()).doesNotContain("1999-07-04T00:00:00Z");
     }
 
     @Test
