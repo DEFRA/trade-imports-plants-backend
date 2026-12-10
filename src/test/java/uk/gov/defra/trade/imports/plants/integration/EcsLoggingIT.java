@@ -1,6 +1,7 @@
 package uk.gov.defra.trade.imports.plants.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.captureSystemOut;
@@ -10,10 +11,15 @@ import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTe
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.web.servlet.MockMvc;
 import uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
+import uk.gov.defra.trade.imports.plants.testsupport.FailingHealthCheckConfig;
 
 class EcsLoggingIT extends IntegrationBase {
 
@@ -87,6 +93,37 @@ class EcsLoggingIT extends IntegrationBase {
 
     assertThat(logJson.path("http").path("response").path("status_code").asInt()).isEqualTo(404);
     assertThat(logJson.has("http.response.status_code")).isFalse();
+  }
+
+  @Nested
+  @Import(FailingHealthCheckConfig.class)
+  class WithAFailingHealthCheck {
+
+    @Autowired private MockMvc mockMvcWithFailingHealthCheck;
+
+    @Test
+    void healthEndpoint_shouldWriteOnlyTheHealthCheckWarning_whenAHealthCheckFails()
+        throws Exception {
+      CapturedConsole console =
+          consoleWhileWebLoggerAtDebug(
+              () -> {
+                mockMvcWithFailingHealthCheck
+                    .perform(get("/health"))
+                    .andExpect(status().isServiceUnavailable());
+                mockMvcWithFailingHealthCheck
+                    .perform(get("/actuator/info"))
+                    .andExpect(status().isNotFound());
+              });
+
+      assertThat(console.jsonLines())
+          .extracting(line -> line.path("url").path("path").asText())
+          .contains("/actuator/info");
+      assertThat(console.jsonLines())
+          .filteredOn(line -> line.path("url").path("path").asText().equals("/health"))
+          .extracting(
+              line -> line.path("log.level").asText(), line -> line.path("message").asText())
+          .containsExactly(tuple("WARN", "Health check failed"));
+    }
   }
 
   private static CapturedConsole consoleWhileWebLoggerAtDebug(Requests requests) throws Exception {

@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.plants.logging;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.filter.Filter;
 import ch.qos.logback.core.spi.FilterReply;
@@ -11,6 +12,10 @@ public class HealthCheckLogFilter extends Filter<ILoggingEvent> {
     @Override
     public FilterReply decide(ILoggingEvent event) {
         if (event.getMDCPropertyMap() == null) {
+            return FilterReply.NEUTRAL;
+        }
+
+        if (event.getLevel().isGreaterOrEqual(Level.WARN)) {
             return FilterReply.NEUTRAL;
         }
 
