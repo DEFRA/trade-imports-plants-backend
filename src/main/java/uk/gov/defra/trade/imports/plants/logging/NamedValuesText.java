@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Writes the values a log line decided on, which no mapped field holds, as the text of its {@code
- * tenant.message} field: {@code name value, name value}.
+ * Writes the values a log line decided on, which no mapped field holds, as one text: {@code name
+ * value, name value}.
  */
 public final class NamedValuesText {
 
