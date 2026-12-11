@@ -65,13 +65,27 @@ public final class CapturedLogs {
     assertThat(event.getFormattedMessage()).isEqualTo(formattedMessage);
     return event;
   }
-
-  public static void assertOnlyRefusalLogged(
-      Class<?> loggerOwner, ThrowingRunnable action, String eventReason) {
-    List<ILoggingEvent> events = loggedBy(loggerOwner, action);
-    ILoggingEvent event = assertOneLine(events, Level.WARN, "Refused privileged request");
-    assertThat(keyValues(event)).containsEntry("event.reason", eventReason).hasSize(1);
+  public static ILoggingEvent assertOneLineWithFields(
+      List<ILoggingEvent> events, Level level, String formattedMessage, Map<String, Object> fields) {
+    ILoggingEvent event = assertOneLine(events, level, formattedMessage);
+    assertThat(keyValues(event)).isEqualTo(fields);
+    assertThat(event.getThrowableProxy()).isNull();
+    return event;
   }
+
+  public static ILoggingEvent assertOneLineWithFieldsAndCause(
+      List<ILoggingEvent> events,
+      Level level,
+      String formattedMessage,
+      Map<String, Object> fields,
+      Class<? extends Throwable> causeType,
+      String causeMessage) {
+    ILoggingEvent event = assertOneLine(events, level, formattedMessage);
+    assertThat(keyValues(event)).isEqualTo(fields);
+    assertCause(event, causeType, causeMessage);
+    return event;
+  }
+
 
   public record LoggedLine(String message, String reference, String tenantMessage) {}
 
