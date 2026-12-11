@@ -11,7 +11,8 @@ import java.util.Optional;
 import org.slf4j.Marker;
 import org.slf4j.event.KeyValuePair;
 
-record EventWithOnlyFlatFields(ILoggingEvent original, Map<String, String> flatMdc)
+record EventWithOnlyFlatFields(
+    ILoggingEvent original, Map<String, String> nestedMdc, Map<String, String> flatMdc)
     implements ILoggingEvent {
 
   @Override

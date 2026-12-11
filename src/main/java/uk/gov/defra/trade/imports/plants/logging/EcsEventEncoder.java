@@ -51,7 +51,6 @@ public class EcsEventEncoder extends EcsEncoder {
   private static final String LOGGER_KEY = "log.logger";
   private static final String THREAD_KEY = "process.thread.name";
 
-  private final ThreadLocal<LineBeingEncoded> lineBeingEncoded = new ThreadLocal<>();
   private String serviceName;
 
   @Override
@@ -69,26 +68,20 @@ public class EcsEventEncoder extends EcsEncoder {
   @Override
   public byte[] encode(ILoggingEvent event) {
     MdcEntries mdc = MdcEntries.splitting(event.getMDCPropertyMap());
-    EventWithOnlyFlatFields view = new EventWithOnlyFlatFields(event, mdc.flat());
-    lineBeingEncoded.set(new LineBeingEncoded(view, mdc.nested()));
-    try {
-      return super.encode(view);
-    } finally {
-      lineBeingEncoded.remove();
-    }
+    return super.encode(new EventWithOnlyFlatFields(event, mdc.nested(), mdc.flat()));
   }
 
   @Override
-  protected void addCustomFields(ILoggingEvent ignored, StringBuilder builder) {
-    LineBeingEncoded line = lineBeingEncoded.get();
-    ILoggingEvent event = line.view().original();
+  protected void addCustomFields(ILoggingEvent encoded, StringBuilder builder) {
+    EventWithOnlyFlatFields view = (EventWithOnlyFlatFields) encoded;
+    ILoggingEvent event = view.original();
     Map<String, Object> nested = new LinkedHashMap<>();
     nestDataset(nested);
-    nestMdcEntries(line.nestedMdc(), nested);
+    nestMdcEntries(view.nestedMdc(), nested);
     nestLoggerAndThread(event, nested);
     writeKeyValuePairs(event, nested, builder);
     nested.forEach((key, value) -> appendObjectField(key, value, builder));
-    line.view().standIn().ifPresent(standIn -> appendStandInErrorFields(standIn, builder));
+    view.standIn().ifPresent(standIn -> appendStandInErrorFields(standIn, builder));
   }
 
   private void nestDataset(Map<String, Object> nested) {
@@ -228,8 +221,6 @@ public class EcsEventEncoder extends EcsEncoder {
       default -> true;
     };
   }
-
-  private record LineBeingEncoded(EventWithOnlyFlatFields view, Map<String, String> nestedMdc) {}
 
   private record MdcEntries(Map<String, String> nested, Map<String, String> flat) {
 

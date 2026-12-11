@@ -29,7 +29,7 @@ class EventWithOnlyFlatFieldsTest {
     original.addMarker(MarkerFactory.getMarker("AUDIT"));
     original.setTimeStamp(1_700_000_000_123L);
     original.setSequenceNumber(7L);
-    event = new EventWithOnlyFlatFields(original, FLAT_MDC);
+    event = new EventWithOnlyFlatFields(original, Map.of(), FLAT_MDC);
   }
 
   @Test
@@ -83,7 +83,7 @@ class EventWithOnlyFlatFieldsTest {
             new IllegalStateException("boom"),
             null);
 
-    EventWithOnlyFlatFields wrapper = new EventWithOnlyFlatFields(failing, FLAT_MDC);
+    EventWithOnlyFlatFields wrapper = new EventWithOnlyFlatFields(failing, Map.of(), FLAT_MDC);
 
     assertThat(wrapper.getThrowableProxy().getMessage()).isEqualTo("boom");
   }
