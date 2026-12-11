@@ -257,6 +257,37 @@ class EcsEventEncoderTest {
     assertThat(line.path("event").path("risk_score").asText()).isEqualTo("Infinity");
   }
 
+  @Test
+  void encode_shouldWriteTheDatasetInsideTheEventObject_andNoFlatEventField() throws IOException {
+    ILoggingEvent event =
+        logged(() -> LOG.atInfo().addKeyValue("event.outcome", "success").log("Done"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.path("event").path("dataset").asText())
+        .isEqualTo("trade-imports-plants-backend");
+    assertThat(line.fieldNames()).toIterable().noneMatch(name -> name.startsWith("event."));
+  }
+
+  @Test
+  void encode_shouldKeepTheServiceNameAsTheDataset_andWarn_whenACallerGivesOne()
+      throws IOException {
+    ILoggingEvent event =
+        logged(
+            () ->
+                LOG.atInfo()
+                    .addKeyValue("event.dataset", "from-the-caller")
+                    .log("Dataset given"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.path("event").path("dataset").asText())
+        .isEqualTo("trade-imports-plants-backend");
+    assertThat(line.toString()).doesNotContain("from-the-caller");
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(status -> status.getMessage().contains("Field event.dataset is not written"));
+  }
+
   private static ILoggingEvent logged(ThrowingRunnable logging) {
     return loggedBy(EcsEventEncoderTest.class, logging).getFirst();
   }

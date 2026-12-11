@@ -9,6 +9,6 @@ export const lineWith = (fields) =>
     message: 'Request received',
     'ecs.version': '1.2.0',
     'service.name': SERVICE_NAME,
-    'event.dataset': SERVICE_NAME,
+    event: { dataset: SERVICE_NAME },
     ...fields
   })

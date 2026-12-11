@@ -20,6 +20,9 @@ import org.slf4j.event.KeyValuePair;
  * written as {@code log.logger} and {@code process.thread.name}, nested the same way. Nothing is
  * written both flat and nested.
  *
+ * <p>Every line carries the service name as {@code event.dataset}, nested the same way. A caller's
+ * own {@code event.dataset} is not written and the encoder reports a warning to its status manager.
+ *
  * <p>These stay flat: {@code log.level}, {@code error.type}, {@code error.message} and {@code
  * error.stack_trace}, and any MDC entry with another prefix.
  *
@@ -39,10 +42,24 @@ public class EcsEventEncoder extends EcsEncoder {
       Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
   private static final String ERROR_PREFIX = "error.";
   private static final String ERROR_CODE = "error.code";
+  private static final String DATASET_KEY = "event.dataset";
   private static final String LOGGER_KEY = "log.logger";
   private static final String THREAD_KEY = "process.thread.name";
 
   private final ThreadLocal<LineBeingEncoded> lineBeingEncoded = new ThreadLocal<>();
+  private String serviceName;
+
+  @Override
+  public void setServiceName(String serviceName) {
+    this.serviceName = serviceName;
+    super.setServiceName(serviceName);
+  }
+
+  @Override
+  public void start() {
+    super.start();
+    setEventDataset(null);
+  }
 
   @Override
   public byte[] encode(ILoggingEvent event) {
@@ -60,14 +77,21 @@ public class EcsEventEncoder extends EcsEncoder {
     LineBeingEncoded line = lineBeingEncoded.get();
     ILoggingEvent event = line.event();
     Map<String, Object> nested = new LinkedHashMap<>();
+    nestDataset(nested);
     nestMdcEntries(line.nestedMdc(), nested);
     nestLoggerAndThread(event, nested);
     writeKeyValuePairs(event, nested, builder);
     nested.forEach((key, value) -> appendObjectField(key, value, builder));
   }
 
+  private void nestDataset(Map<String, Object> nested) {
+    if (serviceName != null) {
+      putNestedUnlessItCollides(DATASET_KEY, serviceName, nested);
+    }
+  }
+
   private void nestMdcEntries(Map<String, String> entries, Map<String, Object> nested) {
-    entries.forEach((key, value) -> putNestedUnlessItCollides(key, value, nested));
+    entries.forEach((key, value) -> nestCallerField(key, value, nested));
   }
 
   private void nestLoggerAndThread(ILoggingEvent event, Map<String, Object> nested) {
@@ -84,7 +108,7 @@ public class EcsEventEncoder extends EcsEncoder {
     boolean throwableWritesTheErrorFields = event.getThrowableProxy() != null;
     for (KeyValuePair pair : keyValuePairsOf(event)) {
       if (isNested(pair.key)) {
-        putNestedUnlessItCollides(pair.key, pair.value, nested);
+        nestCallerField(pair.key, pair.value, nested);
       } else if (pair.key.startsWith(ERROR_PREFIX)) {
         if (!throwableWritesTheErrorFields) {
           appendField(pair.key, pair.value, builder);
@@ -93,6 +117,14 @@ public class EcsEventEncoder extends EcsEncoder {
         addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
       }
     }
+  }
+
+  private void nestCallerField(String key, Object value, Map<String, Object> nested) {
+    if (DATASET_KEY.equals(key)) {
+      addFieldNotWrittenWarning(key, "it is reserved");
+      return;
+    }
+    putNestedUnlessItCollides(key, value, nested);
   }
 
   private static boolean isNested(String key) {
