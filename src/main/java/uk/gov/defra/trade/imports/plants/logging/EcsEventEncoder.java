@@ -15,28 +15,23 @@ import org.slf4j.event.KeyValuePair;
 /**
  * The ECS encoder, writing the fields CDP keeps in the nested form CDP keeps them in.
  *
- * <p>Every MDC entry and key-value pair whose key starts with {@code event.}, {@code tenant.},
- * {@code user.}, {@code http.}, {@code url.} or {@code trace.}, and the {@code error.code}
- * key-value pair, is written as a nested object, one level for each dot in the key: the key {@code
- * http.response.status_code} is written as {@code "http":{"response":{"status_code":200}}}, and
- * the pairs that share a first segment share one object. The logger name and the thread name are
- * written as {@code log.logger} and {@code process.thread.name}, nested the same way. Nothing is
- * written both flat and nested.
+ * <p>Written nested, one object for each dot in the key, with keys that share a first segment
+ * sharing one object ({@code http.response.status_code} is written as
+ * {@code "http":{"response":{"status_code":200}}}): every MDC entry and key-value pair whose key
+ * starts with {@code event.}, {@code tenant.}, {@code user.}, {@code http.}, {@code url.} or
+ * {@code trace.}; the {@code error.code} key-value pair; the service name as
+ * {@code event.dataset}; and the logger and thread names as {@code log.logger} and
+ * {@code process.thread.name}. Nothing is written both flat and nested.
  *
- * <p>Every line carries the service name as {@code event.dataset}, nested the same way. A caller's
- * own {@code event.dataset} is not written and the encoder reports a warning to its status manager.
- * A line whose throwable is an {@link ExceptionWithoutInput} carries the class it stands in for as
- * its {@code error.type}.
+ * <p>Written flat: {@code log.level}, {@code error.type}, {@code error.message},
+ * {@code error.stack_trace} and any MDC entry with another prefix. A line whose throwable is an
+ * {@link ExceptionWithoutInput} carries the class it stands in for as its {@code error.type}.
  *
- * <p>These stay flat: {@code log.level}, {@code error.type}, {@code error.message} and {@code
- * error.stack_trace}, and any MDC entry with another prefix.
- *
- * <p>When a key names a field that is an object on the line already, or a field inside one that is
- * a value, the key that came second is not written and the encoder reports a warning to its
- * status manager.
- *
- * <p>A key-value pair whose key has none of the nested prefixes and is not an {@code error.} key is
- * not written, and the encoder reports a warning naming the key to its status manager.
+ * <p>A field is not written, and the encoder only reports a warning to its status manager, when
+ * a key-value pair's key has none of the nested prefixes and is not an {@code error.} key; when
+ * an {@code error.} key-value pair is on a line that carries a throwable; when a key collides
+ * with a field already on the line, as {@code event.reason} does with {@code event.reason.code};
+ * or when a caller sets {@code event.dataset}.
  *
  * <p>A {@link Number} value is written as a JSON number, and a non-finite one as a string. MDC
  * values are strings, so a field CDP types as a number is a key-value pair.
