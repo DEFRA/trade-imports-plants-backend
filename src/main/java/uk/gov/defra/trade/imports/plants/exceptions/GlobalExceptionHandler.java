@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ProblemDetail handleValidationException(MethodArgumentNotValidException ex) {
-        log.warn("Validation error", ex);
+        log.warn("Validation error", ExceptionWithoutInput.standingInFor(ex));
 
         ProblemDetail problemDetail = ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
