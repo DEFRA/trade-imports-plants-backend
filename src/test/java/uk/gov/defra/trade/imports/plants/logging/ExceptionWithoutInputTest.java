@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class ExceptionWithoutInputTest {
 
   @Test
-  void standingInFor_shouldNameTheOriginalClass_keepItsFrames_andCarryNoMessageOrCause() {
+  void standingInFor_shouldCarryTheFixedMessageNamingTheOriginalClass_keepItsFrames_andHaveNoCause() {
     JsonProcessingException original = quotingAName();
 
     ExceptionWithoutInput standIn = ExceptionWithoutInput.standingInFor(original);
