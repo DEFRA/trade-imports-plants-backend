@@ -53,7 +53,7 @@ class ExternalCallRecorderTest {
             () -> recorder.recordSuccess(MONGODB_INSERT, Duration.ofMillis(2)));
 
     ILoggingEvent line =
-        assertOneLine(lines, Level.INFO, "External call completed");
+        assertOneLine(lines, Level.INFO, "External call succeeded");
     assertThat(keyValues(line))
         .containsEntry("event.category", "external-call")
         .containsEntry("event.action", "mongodb/insert")
@@ -71,7 +71,7 @@ class ExternalCallRecorderTest {
             () -> recorder.recordFailure(MONGODB_FIND, Duration.ofMillis(4), cause));
 
     ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call completed");
+        assertOneLine(lines, Level.WARN, "External call failed");
     assertThat(keyValues(line))
         .containsExactly(
             Map.entry("event.category", "external-call"),
