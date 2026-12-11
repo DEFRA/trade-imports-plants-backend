@@ -1,8 +1,11 @@
 package uk.gov.defra.trade.imports.plants.logging;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import co.elastic.logging.EcsJsonSerializer;
 import co.elastic.logging.JsonUtils;
 import co.elastic.logging.logback.EcsEncoder;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +25,8 @@ import org.slf4j.event.KeyValuePair;
  *
  * <p>Every line carries the service name as {@code event.dataset}, nested the same way. A caller's
  * own {@code event.dataset} is not written and the encoder reports a warning to its status manager.
+ * A line whose throwable is an {@link ExceptionWithoutInput} carries the class it stands in for as
+ * its {@code error.type}.
  *
  * <p>These stay flat: {@code log.level}, {@code error.type}, {@code error.message} and {@code
  * error.stack_trace}, and any MDC entry with another prefix.
@@ -64,9 +69,10 @@ public class EcsEventEncoder extends EcsEncoder {
   @Override
   public byte[] encode(ILoggingEvent event) {
     MdcEntries mdc = MdcEntries.splitting(event.getMDCPropertyMap());
-    lineBeingEncoded.set(new LineBeingEncoded(event, mdc.nested()));
+    EventWithoutNestedContext view = new EventWithoutNestedContext(event, mdc.flat());
+    lineBeingEncoded.set(new LineBeingEncoded(view, mdc.nested()));
     try {
-      return super.encode(new EventWithoutNestedContext(event, mdc.flat()));
+      return super.encode(view);
     } finally {
       lineBeingEncoded.remove();
     }
@@ -75,13 +81,14 @@ public class EcsEventEncoder extends EcsEncoder {
   @Override
   protected void addCustomFields(ILoggingEvent ignored, StringBuilder builder) {
     LineBeingEncoded line = lineBeingEncoded.get();
-    ILoggingEvent event = line.event();
+    ILoggingEvent event = line.view().original();
     Map<String, Object> nested = new LinkedHashMap<>();
     nestDataset(nested);
     nestMdcEntries(line.nestedMdc(), nested);
     nestLoggerAndThread(event, nested);
     writeKeyValuePairs(event, nested, builder);
     nested.forEach((key, value) -> appendObjectField(key, value, builder));
+    line.view().standIn().ifPresent(standIn -> appendStandInErrorFields(standIn, builder));
   }
 
   private void nestDataset(Map<String, Object> nested) {
@@ -159,6 +166,15 @@ public class EcsEventEncoder extends EcsEncoder {
     addWarn("Field " + key + " is not written: " + reason);
   }
 
+  private static void appendStandInErrorFields(
+      ExceptionWithoutInput standIn, StringBuilder builder) {
+    StringWriter stackTrace = new StringWriter();
+    standIn.printStackTrace(new PrintWriter(stackTrace));
+    EcsJsonSerializer.serializeException(
+        builder, standIn.originalType(), standIn.getMessage(), stackTrace.getBuffer(), false);
+    builder.append(',');
+  }
+
   private static void appendObjectField(String key, Object value, StringBuilder builder) {
     builder.append('"');
     JsonUtils.quoteAsString(key, builder);
@@ -213,7 +229,7 @@ public class EcsEventEncoder extends EcsEncoder {
     };
   }
 
-  private record LineBeingEncoded(ILoggingEvent event, Map<String, String> nestedMdc) {}
+  private record LineBeingEncoded(EventWithoutNestedContext view, Map<String, String> nestedMdc) {}
 
   private record MdcEntries(Map<String, String> nested, Map<String, String> flat) {
 

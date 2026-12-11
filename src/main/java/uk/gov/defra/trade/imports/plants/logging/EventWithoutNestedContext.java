@@ -4,8 +4,10 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.classic.spi.LoggerContextVO;
+import ch.qos.logback.classic.spi.ThrowableProxy;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Marker;
 import org.slf4j.event.KeyValuePair;
 
@@ -64,7 +66,15 @@ record EventWithoutNestedContext(ILoggingEvent original, Map<String, String> fla
 
   @Override
   public IThrowableProxy getThrowableProxy() {
-    return original.getThrowableProxy();
+    return standIn().isPresent() ? null : original.getThrowableProxy();
+  }
+
+  Optional<ExceptionWithoutInput> standIn() {
+    if (original.getThrowableProxy() instanceof ThrowableProxy proxy
+        && proxy.getThrowable() instanceof ExceptionWithoutInput standIn) {
+      return Optional.of(standIn);
+    }
+    return Optional.empty();
   }
 
   @Override

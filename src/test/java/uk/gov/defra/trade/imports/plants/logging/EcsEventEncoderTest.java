@@ -288,6 +288,35 @@ class EcsEventEncoderTest {
         .anyMatch(status -> status.getMessage().contains("Field event.dataset is not written"));
   }
 
+  @Test
+  void
+      encode_shouldWriteTheOriginalClassAsTheOnlyErrorTypeAndNoneOfItsMessage_whenTheThrowableStandsInForAnother()
+          throws IOException {
+    var original =
+        new IllegalStateException("marker-4711", new IllegalArgumentException("marker-4711"));
+    ILoggingEvent event =
+        logged(
+            () ->
+                LOG.atWarn()
+                    .setCause(ExceptionWithoutInput.standingInFor(original))
+                    .log("Request body unreadable"));
+
+    String text = new String(encoder.encode(event), StandardCharsets.UTF_8);
+    JsonNode line = JSON.readTree(text);
+
+    assertThat(text).doesNotContain("marker-4711");
+    assertThat(text.split("\"error.type\"", -1)).hasSize(2);
+    assertThat(line.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
+    assertThat(line.path("error.message").asText())
+        .isEqualTo("Exception whose message can quote its input: java.lang.IllegalStateException");
+    assertThat(line.path("error.stack_trace").asText())
+        .startsWith(
+            "java.lang.IllegalStateException: Exception whose message can quote its input: "
+                + "java.lang.IllegalStateException"
+                + System.lineSeparator()
+                + "\tat ");
+  }
+
   private static ILoggingEvent logged(ThrowingRunnable logging) {
     return loggedBy(EcsEventEncoderTest.class, logging).getFirst();
   }

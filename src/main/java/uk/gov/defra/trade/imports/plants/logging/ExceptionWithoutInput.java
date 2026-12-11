@@ -9,8 +9,11 @@ public final class ExceptionWithoutInput extends RuntimeException {
 
   private static final String MESSAGE_PREFIX = "Exception whose message can quote its input: ";
 
-  private ExceptionWithoutInput(String message) {
-    super(message, null, false, true);
+  private final String originalType;
+
+  private ExceptionWithoutInput(String originalType) {
+    super(MESSAGE_PREFIX + originalType, null, false, true);
+    this.originalType = originalType;
   }
 
   /**
@@ -20,9 +23,17 @@ public final class ExceptionWithoutInput extends RuntimeException {
    * @return the stand-in, to log or to carry as another exception's cause
    */
   public static ExceptionWithoutInput standingInFor(Throwable original) {
-    ExceptionWithoutInput standIn =
-        new ExceptionWithoutInput(MESSAGE_PREFIX + original.getClass().getName());
+    ExceptionWithoutInput standIn = new ExceptionWithoutInput(original.getClass().getName());
     standIn.setStackTrace(original.getStackTrace());
     return standIn;
+  }
+
+  String originalType() {
+    return originalType;
+  }
+
+  @Override
+  public String toString() {
+    return originalType + ": " + getMessage();
   }
 }
