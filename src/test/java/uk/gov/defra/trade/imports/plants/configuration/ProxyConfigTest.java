@@ -49,7 +49,7 @@ import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
         "proxy-user:s3cret-password@proxy.example:3128",
         "http://proxy-user:s3cret@password@proxy.example:3128"
     })
-    void configureProxy_unusableUrlWithCredentials_logsRedactedUrlWithoutCredentialsOrThrowable(String proxyUrl) {
+    void configureProxy_unusableUrlWithCredentials_logsRedactedUrlWithNoPartOfTheUserInfoInTheLine(String proxyUrl) {
         ReflectionTestUtils.setField(proxyConfig, "httpProxy", proxyUrl);
 
         List<ILoggingEvent> events = loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
@@ -60,7 +60,10 @@ import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
                 .contains("***@")
                 .doesNotContain("proxy-user")
                 .doesNotContain("password");
-            assertThat(event.getThrowableProxy()).isNull();
+            assertThat(asWrittenByEcsEncoder(event).toString())
+                .doesNotContain("proxy-user")
+                .doesNotContain("password")
+                .doesNotContain("s3cret");
         });
     }
 
