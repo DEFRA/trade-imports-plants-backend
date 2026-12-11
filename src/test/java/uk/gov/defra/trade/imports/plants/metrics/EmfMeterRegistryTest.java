@@ -1,8 +1,8 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertCause;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertThrowable;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.dimensionSetsOf;
@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException;
 import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 class EmfMeterRegistryTest {
@@ -231,10 +232,7 @@ class EmfMeterRegistryTest {
 
     assertThat(keyValues(line))
         .containsOnly(Map.entry("tenant.message", NamedValuesText.of("meter", counter.getId())));
-    assertThrowable(
-        line,
-        "software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException",
-        "Dimension value cannot be empty");
+    assertCause(line, InvalidDimensionException.class, "Dimension value cannot be empty");
   }
 
   @Test

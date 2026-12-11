@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertCause;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
@@ -131,10 +132,8 @@ class GlobalExceptionHandlerTest {
                 () -> exceptionHandler.handleUnreadableRequestBody(exception));
 
         ILoggingEvent line = assertOneLine(lines, Level.WARN, "Unreadable request body");
-        assertThat(line.getThrowableProxy().getClassName())
-            .isEqualTo(ExceptionWithoutInput.class.getName());
-        assertThat(line.getThrowableProxy().getMessage())
-            .isEqualTo("Exception whose message can quote its input: "
+        assertCause(line, ExceptionWithoutInput.class,
+            "Exception whose message can quote its input: "
                 + HttpMessageNotReadableException.class.getName());
         assertThat(line.getThrowableProxy().getCause()).isNull();
     }

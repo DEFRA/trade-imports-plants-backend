@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,10 +79,12 @@ public final class CapturedLogs {
     return events.stream().map(CapturedLogs::loggedLine).toList();
   }
 
-  public static void assertThrowable(ILoggingEvent event, String className, String message) {
-    assertThat(event.getThrowableProxy()).isNotNull();
-    assertThat(event.getThrowableProxy().getClassName()).isEqualTo(className);
-    assertThat(event.getThrowableProxy().getMessage()).isEqualTo(message);
+  public static void assertCause(
+      ILoggingEvent event, Class<? extends Throwable> type, String message) {
+    IThrowableProxy cause = event.getThrowableProxy();
+    assertThat(cause).isNotNull();
+    assertThat(cause.getClassName()).isEqualTo(type.getName());
+    assertThat(cause.getMessage()).isEqualTo(message);
   }
 
   private static LoggedLine loggedLine(ILoggingEvent event) {

@@ -1,8 +1,8 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertCause;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertThrowable;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.MongoClusterEvents.connected;
@@ -14,6 +14,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.MongoClusterEvents.u
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.mongodb.MongoSocketOpenException;
 import com.mongodb.ServerAddress;
 import com.mongodb.connection.ServerType;
 import java.util.List;
@@ -128,7 +129,7 @@ class MongoAvailabilityTest {
     assertThat(keyValues(line))
         .containsOnly(
             Map.entry("tenant.message", "failedServers mongo-1:27017,mongo-2:27017"));
-    assertThrowable(line, "com.mongodb.MongoSocketOpenException", "refused");
+    assertCause(line, MongoSocketOpenException.class, "refused");
   }
 
   @Test
@@ -150,7 +151,7 @@ class MongoAvailabilityTest {
             Map.entry(
                 "tenant.message",
                 "connectedServers mongo-2:27017, failedServers mongo-1:27017"));
-    assertThrowable(line, "com.mongodb.MongoSocketOpenException", "refused");
+    assertCause(line, MongoSocketOpenException.class, "refused");
   }
 
   @Test
