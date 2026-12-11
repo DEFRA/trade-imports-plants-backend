@@ -26,7 +26,7 @@ class EcsEventEncoderTest {
   private final EcsEventEncoder encoder = new EcsEventEncoder();
 
   @BeforeEach
-  void startEncoders() {
+  void startEncoder() {
     var context = (LoggerContext) LoggerFactory.getILoggerFactory();
     encoder.setContext(context);
     encoder.setServiceName("trade-imports-plants-backend");
