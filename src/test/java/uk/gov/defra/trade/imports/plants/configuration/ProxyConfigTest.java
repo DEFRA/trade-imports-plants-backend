@@ -1,6 +1,8 @@
 package uk.gov.defra.trade.imports.plants.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
@@ -13,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class ProxyConfigTest {
+import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
     private final ProxyConfig proxyConfig = new ProxyConfig();
 
@@ -25,16 +28,19 @@ class ProxyConfigTest {
     }
 
     @Test
-    void configureProxy_unparseableUrl_setsNoProxyAndLogsTheRedactedUrlAndTheExceptionClass() {
+    void configureProxy_unparseableUrl_setsNoProxyAndLogsOneErrorLineWhoseCauseIsTheStandInForTheParseFailure() {
         ReflectionTestUtils.setField(proxyConfig, "httpProxy", "http://proxy-user:s3cret-password@proxy example:3128");
 
         List<ILoggingEvent> events = loggedBy(ProxyConfig.class, proxyConfig::configureProxy);
 
         assertThat(System.getProperty("http.proxyHost")).isNull();
-        assertThat(events).hasSize(1);
-        assertThat(keyValues(events.getFirst()))
-            .containsEntry("tenant.message", "proxy http://***@proxy example:3128, exception IllegalArgumentException");
-        assertThat(events.getFirst().getThrowableProxy()).isNull();
+        assertOneLineWithFieldsAndCause(
+            events,
+            Level.ERROR,
+            "Failed to parse HTTP_PROXY",
+            Map.of("tenant.message", "proxy http://***@proxy example:3128"),
+            ExceptionWithoutInput.class,
+            "Exception whose message can quote its input: java.lang.IllegalArgumentException");
     }
 
     @ParameterizedTest

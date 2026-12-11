@@ -4,16 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
+import uk.gov.defra.trade.imports.plants.logging.EcsEventEncoder;
 
 public final class CapturedLogs {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
 
   private CapturedLogs() {}
 
@@ -57,14 +65,6 @@ public final class CapturedLogs {
     }
   }
 
-  public static ILoggingEvent assertOneLine(
-      List<ILoggingEvent> events, Level level, String formattedMessage) {
-    assertThat(events).hasSize(1);
-    ILoggingEvent event = events.getFirst();
-    assertThat(event.getLevel()).isEqualTo(level);
-    assertThat(event.getFormattedMessage()).isEqualTo(formattedMessage);
-    return event;
-  }
   public static ILoggingEvent assertOneLineWithFields(
       List<ILoggingEvent> events, Level level, String formattedMessage, Map<String, Object> fields) {
     ILoggingEvent event = assertOneLine(events, level, formattedMessage);
@@ -86,6 +86,14 @@ public final class CapturedLogs {
     return event;
   }
 
+  public static ILoggingEvent assertOneLine(
+      List<ILoggingEvent> events, Level level, String formattedMessage) {
+    assertThat(events).hasSize(1);
+    ILoggingEvent event = events.getFirst();
+    assertThat(event.getLevel()).isEqualTo(level);
+    assertThat(event.getFormattedMessage()).isEqualTo(formattedMessage);
+    return event;
+  }
 
   public record LoggedLine(String message, String reference, String tenantMessage) {}
 
@@ -120,5 +128,19 @@ public final class CapturedLogs {
       pairs.forEach(pair -> keyValues.put(pair.key, pair.value));
     }
     return keyValues;
+  }
+
+  public static JsonNode asWrittenByEcsEncoder(ILoggingEvent event) {
+    EcsEventEncoder encoder = new EcsEventEncoder();
+    encoder.setContext((LoggerContext) LoggerFactory.getILoggerFactory());
+    encoder.setServiceName("trade-imports-plants-backend");
+    encoder.start();
+    try {
+      return JSON.readTree(encoder.encode(event));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } finally {
+      encoder.stop();
+    }
   }
 }
