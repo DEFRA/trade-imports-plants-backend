@@ -59,7 +59,8 @@ const problemsOfLine = (processLine, text) => {
 }
 
 /**
- * Runs each line through CDP's log pipeline.
+ * Runs each line that starts with `{` through CDP's log pipeline. A line that
+ * does not start with `{` is not checked and is not counted.
  *
  * @param {Array<{ source: string, lines: string[] }>} files - the log files
  *   to check, each with the source it is reported under

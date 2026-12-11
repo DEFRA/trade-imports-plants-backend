@@ -64,7 +64,7 @@ describe('checkLogs', () => {
     assert.deepEqual(problems, [])
   })
 
-  test('Should skip a line that is not a JSON object', () => {
+  test('Should neither check nor count a line that does not start with {', () => {
     const { checked } = checkLogs(
       [{ source: 'unit.log', lines: ['', 'plain text'] }],
       SERVICE
