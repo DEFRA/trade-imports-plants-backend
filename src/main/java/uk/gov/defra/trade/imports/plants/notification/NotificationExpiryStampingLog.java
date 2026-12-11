@@ -25,14 +25,14 @@ public class NotificationExpiryStampingLog {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void logExpiryStamping() {
-        String environmentName = "environment";
+        String environmentLabel = "environment";
         String environment = ttlConfig.environment();
-        var environmentOnly = NamedValuesText.of(environmentName, environment);
+        var environmentOnly = NamedValuesText.of(environmentLabel, environment);
         Optional<Integer> daysToStamp = ttlConfig.daysToStamp();
         if (daysToStamp.isPresent()) {
             LogFields.withTenantMessage(
                     log.atInfo(),
-                    NamedValuesText.of("days", daysToStamp.get(), environmentName, environment))
+                    NamedValuesText.of("days", daysToStamp.get(), environmentLabel, environment))
                 .log("Notification expiry stamping is on");
         } else if (ttlConfig.isProd()) {
             LogFields.withTenantMessage(log.atInfo(), environmentOnly)
