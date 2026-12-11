@@ -39,13 +39,13 @@ class EventWithOnlyFlatFieldsTest {
   }
 
   @Test
-  void getThreadNameAndLoggerName_shouldBeNullSoTheEncoderLeavesThemOut() {
+  void getThreadNameAndLoggerName_shouldBeNull() {
     assertThat(event.getThreadName()).isNull();
     assertThat(event.getLoggerName()).isNull();
   }
 
   @Test
-  void getKeyValuePairs_shouldBeEmptySoTheEncoderWritesNoneOfThem() {
+  void getKeyValuePairs_shouldBeEmpty() {
     original.addKeyValuePair(new KeyValuePair("tenant.message", "x"));
 
     assertThat(event.getKeyValuePairs()).isEmpty();
