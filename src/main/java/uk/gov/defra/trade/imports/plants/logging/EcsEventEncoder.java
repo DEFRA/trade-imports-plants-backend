@@ -42,64 +42,57 @@ public class EcsEventEncoder extends EcsEncoder {
   private static final String LOGGER_KEY = "log.logger";
   private static final String THREAD_KEY = "process.thread.name";
 
-  private final ThreadLocal<ILoggingEvent> eventBeingEncoded = new ThreadLocal<>();
+  private final ThreadLocal<LineBeingEncoded> lineBeingEncoded = new ThreadLocal<>();
 
   @Override
   public byte[] encode(ILoggingEvent event) {
-    eventBeingEncoded.set(event);
+    MdcEntries mdc = MdcEntries.splitting(event.getMDCPropertyMap());
+    lineBeingEncoded.set(new LineBeingEncoded(event, mdc.nested()));
     try {
-      return super.encode(new EventWithoutNestedContext(event, mdcWithoutNestedEntries(event)));
+      return super.encode(new EventWithoutNestedContext(event, mdc.flat()));
     } finally {
-      eventBeingEncoded.remove();
+      lineBeingEncoded.remove();
     }
   }
 
   @Override
-  protected void addCustomFields(ILoggingEvent view, StringBuilder builder) {
-    ILoggingEvent event = eventBeingEncoded.get();
+  protected void addCustomFields(ILoggingEvent ignored, StringBuilder builder) {
+    LineBeingEncoded line = lineBeingEncoded.get();
+    ILoggingEvent event = line.event();
     Map<String, Object> nested = new LinkedHashMap<>();
-    event
-        .getMDCPropertyMap()
-        .forEach(
-            (key, value) -> {
-              if (isNested(key)) {
-                putNestedUnlessItCollides(key, value, nested);
-              }
-            });
+    nestMdcEntries(line.nestedMdc(), nested);
+    nestLoggerAndThread(event, nested);
+    writeKeyValuePairs(event, nested, builder);
+    nested.forEach((key, value) -> appendObjectField(key, value, builder));
+  }
+
+  private void nestMdcEntries(Map<String, String> entries, Map<String, Object> nested) {
+    entries.forEach((key, value) -> putNestedUnlessItCollides(key, value, nested));
+  }
+
+  private void nestLoggerAndThread(ILoggingEvent event, Map<String, Object> nested) {
     if (event.getLoggerName() != null) {
       putNestedUnlessItCollides(LOGGER_KEY, event.getLoggerName(), nested);
     }
     if (event.getThreadName() != null) {
       putNestedUnlessItCollides(THREAD_KEY, event.getThreadName(), nested);
     }
+  }
+
+  private void writeKeyValuePairs(
+      ILoggingEvent event, Map<String, Object> nested, StringBuilder builder) {
     boolean throwableWritesTheErrorFields = event.getThrowableProxy() != null;
-    StringBuilder flat = new StringBuilder();
     for (KeyValuePair pair : keyValuePairsOf(event)) {
       if (isNested(pair.key)) {
         putNestedUnlessItCollides(pair.key, pair.value, nested);
       } else if (pair.key.startsWith(ERROR_PREFIX)) {
         if (!throwableWritesTheErrorFields) {
-          appendField(pair.key, pair.value, flat);
+          appendField(pair.key, pair.value, builder);
         }
       } else {
         addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
       }
     }
-    builder.append(flat);
-    nested.forEach((key, value) -> appendObjectField(key, value, builder));
-  }
-
-  private static Map<String, String> mdcWithoutNestedEntries(ILoggingEvent event) {
-    Map<String, String> flat = new LinkedHashMap<>();
-    event
-        .getMDCPropertyMap()
-        .forEach(
-            (key, value) -> {
-              if (!isNested(key)) {
-                flat.put(key, value);
-              }
-            });
-    return flat;
   }
 
   private static boolean isNested(String key) {
@@ -186,6 +179,18 @@ public class EcsEventEncoder extends EcsEncoder {
       case Float f -> Float.isFinite(f);
       default -> true;
     };
+  }
+
+  private record LineBeingEncoded(ILoggingEvent event, Map<String, String> nestedMdc) {}
+
+  private record MdcEntries(Map<String, String> nested, Map<String, String> flat) {
+
+    private static MdcEntries splitting(Map<String, String> entries) {
+      Map<String, String> nested = new LinkedHashMap<>();
+      Map<String, String> flat = new LinkedHashMap<>();
+      entries.forEach((key, value) -> (isNested(key) ? nested : flat).put(key, value));
+      return new MdcEntries(nested, flat);
+    }
   }
 
   private enum NullValue {
