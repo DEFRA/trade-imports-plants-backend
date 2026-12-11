@@ -54,6 +54,7 @@ public class CommitRetryingMongoTransactionManager extends MongoTransactionManag
             if (isUnknownCommitResult(failure)) {
                 LogFields.withTenantMessage(
                         log.atWarn(), NamedValuesText.of("attempt", context.getRetryCount()))
+                    .setCause(failure)
                     .log("Mongo commit result unknown");
             }
         }
