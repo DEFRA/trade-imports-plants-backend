@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<included>
+    <appender name="ECS_FILE" class="ch.qos.logback.core.FileAppender">
+        <file>target/ecs-logs/${ecs.log.name}.log</file>
+        <append>true</append>
+
+        <encoder class="uk.gov.defra.trade.imports.plants.logging.EcsEventEncoder">
+            <serviceVersion>${service.version}</serviceVersion>
+            <serviceName>${service.name}</serviceName>
+        </encoder>
+    </appender>
+</included>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property name="service.version" value="test"/>
+    <property name="service.name" value="trade-imports-plants-backend"/>
+    <property name="ecs.log.name" value="unit"/>
+
+    <include resource="logback-ecs-file-appender.xml"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <logger name="uk.gov.defra.trade.imports.plants.logging.EcsEventEncoderTest" level="INFO" additivity="false"/>
+    <logger name="com.github.dockerjava" level="WARN"/>
+    <logger name="org.testcontainers" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ECS_FILE"/>
+    </root>
+</configuration>

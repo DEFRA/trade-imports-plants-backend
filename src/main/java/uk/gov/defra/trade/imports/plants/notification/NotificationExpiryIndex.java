@@ -11,6 +11,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 import org.springframework.stereotype.Component;
 import uk.gov.defra.trade.imports.plants.configuration.NotificationTtlConfig;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 @Component
 @Slf4j
@@ -30,6 +32,7 @@ public class NotificationExpiryIndex {
     String indexName = "notification_expire_at_ttl";
     mongoTemplate.indexOps(NotificationAggregate.class).createIndex(
         new Index().on("expireAt", Sort.Direction.ASC).expire(Duration.ZERO).named(indexName));
-    log.info("Notification expiry TTL index {} is in place", indexName);
+    LogFields.withTenantMessage(log.atInfo(), NamedValuesText.of("indexName", indexName))
+        .log("Expiry TTL index is in place");
   }
 }

@@ -2,12 +2,12 @@ package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.mongodb;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.timedFailureLineFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -21,7 +21,9 @@ import com.mongodb.connection.ServerId;
 import com.mongodb.event.CommandFailedEvent;
 import com.mongodb.event.CommandSucceededEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.bson.BsonDocument;
@@ -84,23 +86,20 @@ class MongoCallRecorderTest {
   }
 
   @Test
-  void commandFailed_shouldRecordTheElapsedTimeAndAFailureAndLogTheCause() {
+  void commandFailed_shouldRecordTheElapsedTimeAndAFailureAndLogTheCausesClassAndMessage() {
+    MongoSocketReadException cause = new MongoSocketReadException("closed", new ServerAddress());
+
     List<ILoggingEvent> lines =
         loggedBy(
-            ExternalCallRecorder.class,
-            () ->
-                listener.commandFailed(
-                    failed(
-                        "insert", 3, new MongoSocketReadException("closed", new ServerAddress()))));
+            ExternalCallRecorder.class, () -> listener.commandFailed(failed("insert", 3, cause)));
 
     assertThat(totalDurationMillis(meterRegistry, mongodb("insert"))).isEqualTo(3);
     assertThat(failureTotal(meterRegistry, mongodb("insert"))).isEqualTo(1);
-    ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call mongodb/insert failure in 3 ms");
-    assertThat(keyValues(line))
-        .containsEntry("event.action", "mongodb/insert")
-        .containsEntry("error.type", "com.mongodb.MongoSocketReadException")
-        .containsEntry("error.message", "closed");
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        timedFailureLineFields("mongodb/insert", Duration.ofMillis(3), cause));
   }
 
   @Test
@@ -137,10 +136,11 @@ class MongoCallRecorderTest {
             () -> listener.commandFailed(failed("insert", 2, validationFailure)));
 
     assertThat(failureTotal(meterRegistry, mongodb("insert"))).isEqualTo(1);
-    ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call mongodb/insert failure in 2 ms");
-    assertThat(keyValues(line))
-        .containsEntry("error.type", "com.mongodb.MongoCommandException");
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        timedFailureLineFields("mongodb/insert", Duration.ofMillis(2), validationFailure));
   }
 
   @ParameterizedTest
@@ -156,13 +156,17 @@ class MongoCallRecorderTest {
 
     assertThat(durationSampleCount(meterRegistry, mongodb(commandName))).isEqualTo(1);
     assertThat(failureTotal(meterRegistry, mongodb(commandName))).isEqualTo(1);
-    ILoggingEvent line =
-        assertOneLine(
-            lines, Level.WARN, "External call mongodb/" + commandName + " failure in 4 ms");
-    assertThat(keyValues(line))
-        .containsEntry("event.outcome", "failure")
-        .containsEntry("error.type", MongoReplyWriteException.class.getName())
-        .containsEntry("error.message", errorMessage);
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        Map.of(
+            "event.category", "external-call",
+            "event.action", "mongodb/" + commandName,
+            "event.outcome", "failure",
+            "event.duration", Duration.ofMillis(4).toNanos(),
+            "error.type", MongoReplyWriteException.class.getName(),
+            "error.message", errorMessage));
   }
 
   @ParameterizedTest

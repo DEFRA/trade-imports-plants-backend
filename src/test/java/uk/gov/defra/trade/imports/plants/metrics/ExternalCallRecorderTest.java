@@ -2,6 +2,7 @@ package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_FIND;
@@ -9,6 +10,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.M
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.timedFailureLineFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -16,6 +18,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ExternalCallRecorderTest {
@@ -51,7 +54,7 @@ class ExternalCallRecorderTest {
             () -> recorder.recordSuccess(MONGODB_INSERT, Duration.ofMillis(2)));
 
     ILoggingEvent line =
-        assertOneLine(lines, Level.INFO, "External call mongodb/insert success in 2 ms");
+        assertOneLine(lines, Level.INFO, "External call succeeded");
     assertThat(keyValues(line))
         .containsEntry("event.category", "external-call")
         .containsEntry("event.action", "mongodb/insert")
@@ -60,7 +63,7 @@ class ExternalCallRecorderTest {
   }
 
   @Test
-  void recordFailure_shouldLogOneWarnLineWithTheErrorTypeAndMessageButNoStackTrace() {
+  void recordFailure_shouldLogOneWarnLineWithTheCausesClassAndMessageAndNoStackTrace() {
     IllegalStateException cause = new IllegalStateException("The collection does not exist");
 
     List<ILoggingEvent> lines =
@@ -68,13 +71,31 @@ class ExternalCallRecorderTest {
             ExternalCallRecorder.class,
             () -> recorder.recordFailure(MONGODB_FIND, Duration.ofMillis(4), cause));
 
-    ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "External call mongodb/find failure in 4 ms");
-    assertThat(keyValues(line))
-        .containsEntry("event.action", "mongodb/find")
-        .containsEntry("event.outcome", "failure")
-        .containsEntry("error.type", "java.lang.IllegalStateException")
-        .containsEntry("error.message", "The collection does not exist");
-    assertThat(line.getThrowableProxy()).isNull();
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        timedFailureLineFields("mongodb/find", Duration.ofMillis(4), cause));
+  }
+
+  @Test
+  void recordFailure_shouldLeaveOutTheErrorMessage_whenTheCauseHasNone() {
+    List<ILoggingEvent> lines =
+        loggedBy(
+            ExternalCallRecorder.class,
+            () ->
+                recorder.recordFailure(
+                    MONGODB_FIND, Duration.ofMillis(4), new IllegalStateException()));
+
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "External call failed",
+        Map.of(
+            "event.category", "external-call",
+            "event.action", "mongodb/find",
+            "event.outcome", "failure",
+            "event.duration", 4_000_000L,
+            "error.type", "java.lang.IllegalStateException"));
   }
 }

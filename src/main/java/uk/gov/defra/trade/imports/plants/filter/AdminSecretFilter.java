@@ -13,11 +13,8 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
 
-/**
- * Servlet filter that protects privileged endpoints by requiring a shared secret header.
- * Applied to the routes {@link AdminNotificationRoutes#isSecretProtectedRoute} names.
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 @Slf4j
@@ -35,17 +32,17 @@ public class AdminSecretFilter extends OncePerRequestFilter {
         String providedSecret = request.getHeader(HEADER_NAME);
 
         if (tradeImportsPlantsAdminSecret.isBlank()) {
-            refuse(response, "no admin secret is configured on this service");
+            refuse(response, "admin-secret-not-configured");
             return;
         }
         if (providedSecret == null) {
-            refuse(response, "the admin secret header is absent");
+            refuse(response, "admin-secret-header-absent");
             return;
         }
         if (!MessageDigest.isEqual(
                 tradeImportsPlantsAdminSecret.getBytes(StandardCharsets.UTF_8),
                 providedSecret.getBytes(StandardCharsets.UTF_8))) {
-            refuse(response, "the admin secret header does not match");
+            refuse(response, "admin-secret-mismatch");
             return;
         }
 
@@ -53,7 +50,7 @@ public class AdminSecretFilter extends OncePerRequestFilter {
     }
 
     private void refuse(HttpServletResponse response, String reason) {
-        log.warn("Refused privileged request: {}", reason);
+        log.atWarn().addKeyValue(LogFields.EVENT_REASON, reason).log("Refused privileged request");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
     }
 

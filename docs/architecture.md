@@ -56,7 +56,11 @@
 - `submittedAt` is the most recent submission. Submitting from `DRAFT` sets it and submitting from `AMEND` refreshes it. Starting or cancelling an amendment leaves it alone, so cancelling keeps the time of the submission it returns to.
 - `submittedNotificationBaseline` and `submittedFulfilmentsBaseline` snapshot the two sub-objects independently. Starting an amendment takes them, cancelling restores from them and clears them, and submitting from `AMEND` clears them. A soft delete from `AMEND` leaves them in place, so a `DELETED` notification can still hold them.
 - A repeat soft delete changes nothing and returns the notification, so a repeat call after a lost response does no harm.
-- The write endpoints accept an optional `ActorRequest` body and ignore it. The shared journey frontend sends one to every journey's backend, so accepting it keeps one request shape across journeys. This service publishes no events, so nothing reads it.
+- The write endpoints accept an optional `ActorRequest`: save and replace as `actor` in the body, the others as the body itself. Its `id` is logged as `user.id` on the request line, and nothing else reads it. The shared journey frontend sends one to every journey's backend, so accepting it keeps one request shape across journeys.
+
+## Organisation scope
+
+- Trader routes under `/notifications` require `Trade-Imports-Organisation-Id`. The admin routes are exempt, because an admin caller acts across organisations rather than within one.
 
 ## Automatic expiry outside prod
 
@@ -71,3 +75,10 @@ Both default to off: `NOTIFICATION_TTL_DAYS` unset and `NOTIFICATION_TTL_EXPIRY_
 
 - The index is created at startup rather than with `@Indexed(expireAfter)`, because `auto-index-creation` would build an annotated index in every environment, prod included.
 - Switching the flag back off does not drop the TTL index.
+
+## Logging
+
+- Every message is fixed text. The field keys of its key-value pairs live in `LogFields`, and `EcsEventEncoder` nests the keys under the prefixes CDP keeps. `tenant.id` comes from `TraderOrganisationHeaderFilter` through the MDC, and `NamedValuesText` writes the text of `tenant.message`.
+- A failed call or an unexpected error is logged with its throwable, and the encoder writes the flat `error.type`, `error.message` and `error.stack_trace` from it.
+- The build writes every line the tests log to `target/ecs-logs/`, and `.github/scripts` runs them through `@defra/cdp-log-pipeline` in CI, after the Maven build, so a field CDP would drop fails the build.
+- The field choice for every service is in the workspace's `docs/best-practices/logging.md`.

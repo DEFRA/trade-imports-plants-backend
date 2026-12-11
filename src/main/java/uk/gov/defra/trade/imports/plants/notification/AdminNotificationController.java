@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 /**
  * The notification endpoints the administration service calls, which act across organisations
@@ -43,7 +46,8 @@ public class AdminNotificationController {
     @Timed("controller.getAllReferenceNumbers.time")
     public ReferenceNumberPageResponse findAllReferenceNumbers(
         @RequestParam(defaultValue = "0") @Min(0) int page) {
-        log.debug("GET /notifications/reference-numbers?page={}", page);
+        LogFields.withTenantMessage(log.atDebug(), NamedValuesText.of("page", page))
+            .log("Reference numbers page requested");
         return notificationService.findAllReferenceNumbers(page);
     }
 
@@ -55,12 +59,16 @@ public class AdminNotificationController {
     @ApiResponse(responseCode = "404", description = "At least one reference number does not exist", content = @Content)
     @Timed("controller.deleteNotifications.time")
     public ResponseEntity<Void> delete(@RequestBody List<String> referenceNumbers,
-        @RequestHeader(NotificationController.HEADER_TRACE_ID) String traceId,
+        @RequestHeader(RequestTracingFilter.TRACE_ID_HEADER_PROPERTY) String traceId,
         @RequestHeader(NotificationController.HEADER_USER_ID) String userId) {
         if (referenceNumbers == null || referenceNumbers.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        log.info("DELETE /notifications - Deleting {} notifications", referenceNumbers.size());
+        LogFields.withUserId(
+                LogFields.withTenantMessage(
+                    log.atInfo(), NamedValuesText.of("referenceNumbers", referenceNumbers)),
+                userId)
+            .log("Delete of notifications requested");
         notificationService.deleteByReferenceNumbers(referenceNumbers, new AuditContext(traceId, userId));
         return ResponseEntity.noContent().build();
     }
@@ -73,9 +81,9 @@ public class AdminNotificationController {
     @ApiResponse(responseCode = "401", description = "Unauthorised", content = @Content)
     @Timed("controller.deleteAllNotifications.time")
     public ResponseEntity<DeleteAllResponse> deleteAll(
-        @RequestHeader(NotificationController.HEADER_TRACE_ID) String traceId,
+        @RequestHeader(RequestTracingFilter.TRACE_ID_HEADER_PROPERTY) String traceId,
         @RequestHeader(NotificationController.HEADER_USER_ID) String userId) {
-        log.info("DELETE /notifications/all - Deleting every notification");
+        LogFields.withUserId(log.atInfo(), userId).log("Delete of all notifications requested");
         int notificationsDeleted = notificationService.deleteAll(new AuditContext(traceId, userId));
         return ResponseEntity.ok(new DeleteAllResponse(notificationsDeleted));
     }

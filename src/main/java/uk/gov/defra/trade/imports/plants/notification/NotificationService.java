@@ -26,6 +26,8 @@ import uk.gov.defra.trade.imports.plants.configuration.NotificationTtlConfig;
 import uk.gov.defra.trade.imports.plants.exceptions.BadRequestException;
 import uk.gov.defra.trade.imports.plants.exceptions.ForbiddenException;
 import uk.gov.defra.trade.imports.plants.exceptions.NotFoundException;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 /**
  * Owns the notification lifecycle: the DRAFT / SUBMITTED / AMEND / DELETED status machine,
@@ -99,7 +101,7 @@ public class NotificationService {
             throw new BadRequestException("concurrencyToken is required to replace a notification");
         }
         notificationAggregate.setConcurrencyToken(dto.getConcurrencyToken());
-        log.info("Updating notification {}", referenceNumber);
+        LogFields.withReference(log.atInfo(), referenceNumber).log("Updating notification");
         replaceFulfilmentsEnsuringNotification(dto, notificationAggregate);
         return saveWithStatus(notificationAggregate, notificationAggregate.getStatus());
     }
@@ -126,7 +128,7 @@ public class NotificationService {
                 "Copy source " + referenceNumber + " has advanced from expected concurrencyToken "
                     + expectedConcurrencyToken + " to " + source.getConcurrencyToken());
         }
-        log.info("Copying notification {}", referenceNumber);
+        LogFields.withReference(log.atInfo(), referenceNumber).log("Copying notification");
         return createNotification(notificationCopyMapper.toCopyDto(source), organisationId);
     }
 
@@ -145,6 +147,7 @@ public class NotificationService {
             return scoped.get();
         }
         if (notificationRepository.existsByReferenceNumber(referenceNumber)) {
+            logAccessDenied(referenceNumber);
             throw new ForbiddenException(
                 "Cannot read fulfilments for notification with reference number: "
                     + referenceNumber + " organisationId: " + organisationId);
@@ -161,23 +164,32 @@ public class NotificationService {
 
         String trimmedReferenceNumber = trimToNull(referenceNumber);
         if (trimmedReferenceNumber != null) {
-            log.debug("Fetching notification by reference {} for dashboard", trimmedReferenceNumber);
+            LogFields.withReference(log.atDebug(), trimmedReferenceNumber)
+                .log("Fetching notification by reference for dashboard");
             Page<NotificationView> matched = notificationRepository
                 .findViewByReferenceNumberAndStatusInAndOrganisationId(
                     trimmedReferenceNumber, dashboardStatuses, organisationId)
                 .<Page<NotificationView>>map(notification ->
                     new PageImpl<>(List.of(notification), pageable, 1))
                 .orElseGet(() -> Page.empty(pageable));
-            log.debug("Found {} notifications for reference {}", matched.getNumberOfElements(),
-                trimmedReferenceNumber);
+            LogFields.withTenantMessage(
+                    LogFields.withReference(log.atDebug(), trimmedReferenceNumber),
+                    NamedValuesText.of("notificationCount", matched.getNumberOfElements()))
+                .log("Found notifications for reference");
             return NotificationPageResponse.from(matched);
         }
 
-        log.debug("Fetching notifications page {} (size {}) with sort {}", page, listPageSize, sort);
+        LogFields.withTenantMessage(
+                log.atDebug(), NamedValuesText.of("page", page, "pageSize", listPageSize, "sort", sort))
+            .log("Fetching notifications page");
         Page<NotificationView> result = notificationRepository.findAllViewByStatusInAndOrganisationId(
             dashboardStatuses, organisationId, pageable);
-        log.debug("Found {} notifications on page {} of {}",
-            result.getNumberOfElements(), result.getNumber() + 1, result.getTotalPages());
+        LogFields.withTenantMessage(
+                log.atDebug(), NamedValuesText.of(
+                    "notificationCount", result.getNumberOfElements(),
+                    "page", result.getNumber() + 1,
+                    "totalPages", result.getTotalPages()))
+            .log("Found notifications on page");
         return NotificationPageResponse.from(result);
     }
 
@@ -250,8 +262,10 @@ public class NotificationService {
         notificationAggregate.setUpdated(clock.instant());
         NotificationAggregate saved = notificationRepository.save(notificationAggregate);
         if (previousStatus != null && previousStatus != targetStatus) {
-            log.info("Notification {} status changed from {} to {}",
-                saved.getReferenceNumber(), previousStatus, targetStatus);
+            LogFields.withTenantMessage(
+                    LogFields.withReference(log.atInfo(), saved.getReferenceNumber()),
+                    NamedValuesText.of("fromStatus", previousStatus, "toStatus", targetStatus))
+                .log("Notification status changed");
         }
         return saved;
     }
@@ -271,7 +285,8 @@ public class NotificationService {
         NotificationAggregate notificationAggregate =
             requireTraderNotification(referenceNumber, organisationId);
         if (notificationAggregate.getStatus() == NotificationStatus.DELETED) {
-            log.info("Notification {} is already DELETED, nothing changed", referenceNumber);
+            LogFields.withReference(log.atInfo(), referenceNumber)
+                .log("Notification is already DELETED, nothing changed");
             return notificationAggregate;
         }
         if (notificationAggregate.getStatus() != NotificationStatus.DRAFT
@@ -285,11 +300,17 @@ public class NotificationService {
 
     @Timed("service.findAllReferenceNumbers.time")
     public ReferenceNumberPageResponse findAllReferenceNumbers(int page) {
-        log.debug("Fetching notification reference numbers page {} (size {})", page, adminPageSize);
+        LogFields.withTenantMessage(
+                log.atDebug(), NamedValuesText.of("page", page, "pageSize", adminPageSize))
+            .log("Fetching notification reference numbers page");
         Page<NotificationReferenceOnly> result = notificationRepository.findAllReferencesBy(
             PageRequest.of(page, adminPageSize, Sort.by(Direction.DESC, "created")));
-        log.debug("Found {} reference numbers on page {} of {}",
-            result.getNumberOfElements(), result.getNumber() + 1, result.getTotalPages());
+        LogFields.withTenantMessage(
+                log.atDebug(), NamedValuesText.of(
+                    "referenceCount", result.getNumberOfElements(),
+                    "page", result.getNumber() + 1,
+                    "totalPages", result.getTotalPages()))
+            .log("Found reference numbers on page");
         return ReferenceNumberPageResponse.from(result);
     }
 
@@ -320,7 +341,9 @@ public class NotificationService {
             throw new NotFoundException(
                 "Cannot find notifications with reference numbers: " + String.join(", ", missing));
         }
-        log.info("Deleting {} notifications: {}", found.size(), referenceNumbers);
+        LogFields.withTenantMessage(
+                log.atInfo(), NamedValuesText.of("notificationCount", found.size(), "referenceNumbers", referenceNumbers))
+            .log("Deleting notifications");
         notificationRepository.deleteAllByReferenceNumberIn(referenceNumbers);
         createNotificationAuditRecord(referenceNumbers, auditContext, Result.SUCCESS);
     }
@@ -336,7 +359,9 @@ public class NotificationService {
     @Timed("service.deleteAllNotifications.time")
     public int deleteAll(AuditContext auditContext) {
         int numberOfNotifications = Math.toIntExact(notificationRepository.count());
-        log.info("Deleting all {} notifications", numberOfNotifications);
+        LogFields.withTenantMessage(
+                log.atInfo(), NamedValuesText.of("notificationCount", numberOfNotifications))
+            .log("Deleting all notifications");
         notificationRepository.deleteAll();
         createDeleteAllAuditRecord(numberOfNotifications, auditContext);
         return numberOfNotifications;
@@ -360,11 +385,15 @@ public class NotificationService {
             try {
                 NotificationAggregate saved =
                     saveWithStatus(notificationAggregate, NotificationStatus.DRAFT);
-                log.info("Notification saved with reference number: {}", saved.getReferenceNumber());
+                LogFields.withReference(log.atInfo(), saved.getReferenceNumber())
+                    .log("NotificationAggregate saved");
                 return saved;
             } catch (DuplicateKeyException collision) {
-                log.warn("Reference number {} collided on persistence attempt {}/{}",
-                    notificationAggregate.getReferenceNumber(), attempt, maxAttempts, collision);
+                LogFields.withTenantMessage(
+                        LogFields.withReference(log.atWarn(), notificationAggregate.getReferenceNumber()),
+                        NamedValuesText.of("attempt", attempt + "/" + maxAttempts))
+                    .setCause(collision)
+                    .log("Reference number collided on persistence");
                 lastCollision = collision;
             }
         }
@@ -379,12 +408,15 @@ public class NotificationService {
             return scoped.get();
         }
         if (notificationRepository.existsByReferenceNumber(referenceNumber)) {
-            log.warn(
-                "Trader notification access denied for referenceNumber={} organisationId={}",
-                referenceNumber,
-                organisationId);
+            logAccessDenied(referenceNumber);
         }
         throw new NotFoundException(CANNOT_FIND_NOTIFICATION_WITH_REFERENCE_NUMBER + referenceNumber);
+    }
+
+    private static void logAccessDenied(String referenceNumber) {
+        LogFields.withReference(log.atWarn(), referenceNumber)
+            .addKeyValue(LogFields.EVENT_REASON, "notification-belongs-to-another-organisation")
+            .log("Trader notification access denied");
     }
 
     private void replaceFulfilmentsEnsuringNotification(NotificationDto dto, NotificationAggregate notificationAggregate) {

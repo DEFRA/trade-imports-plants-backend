@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<included>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty name="service.version" source="cdp.service-version"/>
+    <springProperty name="service.name" source="spring.application.name"/>
+
+    <root level="INFO"/>
+
+    <logger name="org.springframework" level="INFO"/>
+    <logger name="org.springframework.web" level="INFO"/>
+
+    <logger name="org.mongodb.driver" level="WARN"/>
+    <logger name="org.apache.coyote" level="ERROR"/>
+</included>
