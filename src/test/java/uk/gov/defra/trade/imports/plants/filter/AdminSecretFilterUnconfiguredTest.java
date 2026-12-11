@@ -3,7 +3,8 @@ package uk.gov.defra.trade.imports.plants.filter;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOnlyRefusalLogged;
+import static uk.gov.defra.trade.imports.plants.filter.AdminSecretFilterRefusal.assertOnlyRefusalLogged;
+import static uk.gov.defra.trade.imports.plants.testsupport.AdminRequests.deleteAllNotifications;
 import static uk.gov.defra.trade.imports.plants.testsupport.TraceHeaderTestSupport.TRACE_ID_HEADER;
 
 import org.junit.jupiter.api.Test;
