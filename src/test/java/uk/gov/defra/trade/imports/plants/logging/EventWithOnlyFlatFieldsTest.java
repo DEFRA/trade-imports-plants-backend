@@ -13,12 +13,12 @@ import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
 import org.slf4j.event.KeyValuePair;
 
-class EventWithoutNestedContextTest {
+class EventWithOnlyFlatFieldsTest {
 
   private static final Map<String, String> FLAT_MDC = Map.of(LogFields.TRACE_ID, "t-1");
 
   private LoggingEvent original;
-  private EventWithoutNestedContext event;
+  private EventWithOnlyFlatFields event;
 
   @BeforeEach
   void setUp() {
@@ -29,7 +29,7 @@ class EventWithoutNestedContextTest {
     original.addMarker(MarkerFactory.getMarker("AUDIT"));
     original.setTimeStamp(1_700_000_000_123L);
     original.setSequenceNumber(7L);
-    event = new EventWithoutNestedContext(original, FLAT_MDC);
+    event = new EventWithOnlyFlatFields(original, FLAT_MDC);
   }
 
   @Test
@@ -83,7 +83,7 @@ class EventWithoutNestedContextTest {
             new IllegalStateException("boom"),
             null);
 
-    EventWithoutNestedContext wrapper = new EventWithoutNestedContext(failing, FLAT_MDC);
+    EventWithOnlyFlatFields wrapper = new EventWithOnlyFlatFields(failing, FLAT_MDC);
 
     assertThat(wrapper.getThrowableProxy().getMessage()).isEqualTo("boom");
   }

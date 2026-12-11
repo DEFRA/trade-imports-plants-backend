@@ -69,7 +69,7 @@ public class EcsEventEncoder extends EcsEncoder {
   @Override
   public byte[] encode(ILoggingEvent event) {
     MdcEntries mdc = MdcEntries.splitting(event.getMDCPropertyMap());
-    EventWithoutNestedContext view = new EventWithoutNestedContext(event, mdc.flat());
+    EventWithOnlyFlatFields view = new EventWithOnlyFlatFields(event, mdc.flat());
     lineBeingEncoded.set(new LineBeingEncoded(view, mdc.nested()));
     try {
       return super.encode(view);
@@ -229,7 +229,7 @@ public class EcsEventEncoder extends EcsEncoder {
     };
   }
 
-  private record LineBeingEncoded(EventWithoutNestedContext view, Map<String, String> nestedMdc) {}
+  private record LineBeingEncoded(EventWithOnlyFlatFields view, Map<String, String> nestedMdc) {}
 
   private record MdcEntries(Map<String, String> nested, Map<String, String> flat) {
 
