@@ -94,7 +94,7 @@ class ExternalCallRecorderIT extends IntegrationBase {
     assertThat(failedFind.path("error.type").asText())
         .isEqualTo("com.mongodb.MongoCommandException");
     assertThat(failedFind.path("error.message").asText()).contains("$notAnOperator");
-    assertThat(failedFind.has("error.stack_trace")).isTrue();
+    assertThat(failedFind.has("error.stack_trace")).isFalse();
   }
 
   private void runFailingFind() {

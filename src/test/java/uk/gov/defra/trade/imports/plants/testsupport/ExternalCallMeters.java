@@ -3,6 +3,9 @@ package uk.gov.defra.trade.imports.plants.testsupport;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import uk.gov.defra.trade.imports.plants.metrics.Dependency;
 import uk.gov.defra.trade.imports.plants.metrics.ExternalCall;
@@ -53,6 +56,23 @@ public final class ExternalCallMeters {
         .tag("dependency", dependency.tagValue())
         .gauge()
         .value();
+  }
+
+  public static Map<String, Object> failureLineFields(String action, Throwable cause) {
+    Map<String, Object> fields = new LinkedHashMap<>();
+    fields.put("event.category", "external-call");
+    fields.put("event.action", action);
+    fields.put("event.outcome", "failure");
+    fields.put("error.type", cause.getClass().getName());
+    fields.put("error.message", cause.getMessage());
+    return fields;
+  }
+
+  public static Map<String, Object> timedFailureLineFields(
+      String action, Duration elapsed, Throwable cause) {
+    Map<String, Object> fields = failureLineFields(action, cause);
+    fields.put("event.duration", elapsed.toNanos());
+    return fields;
   }
 
   private static Timer duration(MeterRegistry registry, ExternalCall call) {
