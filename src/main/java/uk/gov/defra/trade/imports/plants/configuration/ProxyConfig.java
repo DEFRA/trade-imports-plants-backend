@@ -39,8 +39,8 @@ public class ProxyConfig {
 
             if (proxyHost == null || proxyPort == -1) {
                 LogFields.withTenantMessage(
-                        log.atWarn(), NamedValuesText.of("proxy", redactCredentials(httpProxy), "expected", "http://host:port"))
-                    .log("Invalid HTTP_PROXY format");
+                        log.atWarn(), NamedValuesText.of("proxy", redactCredentials(httpProxy)))
+                    .log("Invalid HTTP_PROXY format, expected http://host:port");
                 return;
             }
 
