@@ -22,10 +22,7 @@ class EventWithOnlyFlatFieldsTest {
 
   @BeforeEach
   void setUp() {
-    Logger logger = new LoggerContext().getLogger("some.logger");
-    original =
-        new LoggingEvent(
-            Logger.class.getName(), logger, Level.WARN, "Hello {}", null, new Object[] {"world"});
+    original = eventWith(null);
     original.addMarker(MarkerFactory.getMarker("AUDIT"));
     original.setTimeStamp(1_700_000_000_123L);
     original.setSequenceNumber(7L);
@@ -73,18 +70,16 @@ class EventWithOnlyFlatFieldsTest {
 
   @Test
   void getThrowableProxy_shouldComeFromTheOriginalEvent() {
-    Logger logger = new LoggerContext().getLogger("some.logger");
-    LoggingEvent failing =
-        new LoggingEvent(
-            Logger.class.getName(),
-            logger,
-            Level.ERROR,
-            "Failed",
-            new IllegalStateException("boom"),
-            null);
+    LoggingEvent failing = eventWith(new IllegalStateException("boom"));
 
     EventWithOnlyFlatFields wrapper = new EventWithOnlyFlatFields(failing, Map.of(), FLAT_MDC);
 
     assertThat(wrapper.getThrowableProxy().getMessage()).isEqualTo("boom");
+  }
+
+  private static LoggingEvent eventWith(Throwable throwable) {
+    Logger logger = new LoggerContext().getLogger("some.logger");
+    return new LoggingEvent(
+        Logger.class.getName(), logger, Level.WARN, "Hello {}", throwable, new Object[] {"world"});
   }
 }
