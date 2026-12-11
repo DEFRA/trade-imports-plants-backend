@@ -150,8 +150,12 @@ class GlobalExceptionHandlerTest {
                 Level.WARN,
                 () -> exceptionHandler.handleUnreadableRequestBody(exception));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Unreadable request body");
-        assertCause(line, ExceptionWithoutInput.class,
+        ILoggingEvent line = assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Unreadable request body",
+            Map.of(),
+            ExceptionWithoutInput.class,
             "Exception whose message can quote its input: "
                 + HttpMessageNotReadableException.class.getName());
         assertThat(line.getThrowableProxy().getCause()).isNull();
@@ -327,9 +331,13 @@ class GlobalExceptionHandlerTest {
                 Level.WARN,
                 () -> exceptionHandler.handleForbiddenException(refusal));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Forbidden");
-        assertThat(line.getThrowableProxy().getClassName())
-            .isEqualTo(ForbiddenException.class.getName());
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Forbidden",
+            Map.of(),
+            ForbiddenException.class,
+            "Cannot read fulfilments");
     }
 
     @Test

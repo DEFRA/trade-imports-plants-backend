@@ -8,7 +8,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedLinesOf;
@@ -733,11 +733,13 @@ class NotificationServiceTest {
     }
 
     private static void assertOnlyAccessDeniedLogged(ThrowingRunnable action) {
-        ILoggingEvent line = assertOneLine(
-            loggedBy(NotificationService.class, action), Level.WARN, "Trader notification access denied");
-        assertThat(keyValues(line)).containsOnly(
-            Map.entry("event.reference", REFERENCE),
-            Map.entry("event.reason", "notification-belongs-to-another-organisation"));
+        assertOneLineWithFields(
+            loggedBy(NotificationService.class, action),
+            Level.WARN,
+            "Trader notification access denied",
+            Map.of(
+                "event.reference", REFERENCE,
+                "event.reason", "notification-belongs-to-another-organisation"));
     }
 
     @Test

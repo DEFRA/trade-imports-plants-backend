@@ -1,6 +1,5 @@
 package uk.gov.defra.trade.imports.plants.notification;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
@@ -22,6 +21,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -108,11 +108,13 @@ class AdminNotificationControllerTest {
                     .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
                 .andExpect(status().isNoContent()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Delete of notifications requested");
-        assertThat(keyValues(line))
-            .containsOnlyKeys("tenant.message", "user.id")
-            .containsEntry("tenant.message", "referenceNumbers " + REFERENCE)
-            .containsEntry("user.id", "user-1");
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Delete of notifications requested",
+            Map.of(
+                "tenant.message", "referenceNumbers " + REFERENCE,
+                "user.id", "user-1"));
     }
 
     @Test
@@ -188,8 +190,11 @@ class AdminNotificationControllerTest {
                     .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
                 .andExpect(status().isOk()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Delete of all notifications requested");
-        assertThat(keyValues(line)).containsOnlyKeys("user.id").containsEntry("user.id", "user-1");
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Delete of all notifications requested",
+            Map.of("user.id", "user-1"));
     }
 
     @Test

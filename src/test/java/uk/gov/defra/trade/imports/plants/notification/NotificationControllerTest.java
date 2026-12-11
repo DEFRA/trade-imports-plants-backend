@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
@@ -280,8 +281,11 @@ class NotificationControllerTest {
         List<ILoggingEvent> lines = loggedBy(TraderOrganisationHeaderFilter.class, () ->
             mockMvc.perform(get("/notifications")).andExpect(status().isBadRequest()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Refused request");
-        assertThat(keyValues(line)).containsOnly(Map.entry("event.reason", "organisation-header-missing"));
+        assertOneLineWithFields(
+            lines,
+            Level.WARN,
+            "Refused request",
+            Map.of("event.reason", "organisation-header-missing"));
     }
 
     @Test
@@ -295,11 +299,13 @@ class NotificationControllerTest {
                     .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
                 .andExpect(status().isOk()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, "Notification copy requested");
-        assertThat(keyValues(line))
-            .containsOnly(
-                Map.entry("event.reference", REFERENCE),
-                Map.entry("tenant.message", "expectedConcurrencyToken 3"));
+        assertOneLineWithFields(
+            lines,
+            Level.INFO,
+            "Notification copy requested",
+            Map.of(
+                "event.reference", REFERENCE,
+                "tenant.message", "expectedConcurrencyToken 3"));
     }
 
     @ParameterizedTest
@@ -352,10 +358,11 @@ class NotificationControllerTest {
                     .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
                 .andExpect(status().isOk()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.DEBUG, "Dashboard page requested");
-        assertThat(keyValues(line))
-            .containsOnly(Map.entry(
-                "tenant.message", "page 2, sort createdAt,asc, referenceNumber " + REFERENCE));
+        assertOneLineWithFields(
+            lines,
+            Level.DEBUG,
+            "Dashboard page requested",
+            Map.of("tenant.message", "page 2, sort createdAt,asc, referenceNumber " + REFERENCE));
     }
 
     private static MockHttpServletRequestBuilder replaceRequest(String body) {
@@ -372,8 +379,7 @@ class NotificationControllerTest {
             mockMvc.perform(request.header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
                 .andExpect(status().isOk()));
 
-        ILoggingEvent line = assertOneLine(lines, level, message);
-        assertThat(keyValues(line)).containsOnly(Map.entry("event.reference", REFERENCE));
+        assertOneLineWithFields(lines, level, message, Map.of("event.reference", REFERENCE));
     }
 
     static Stream<Arguments> traderRoutesLoggingTheReference() {

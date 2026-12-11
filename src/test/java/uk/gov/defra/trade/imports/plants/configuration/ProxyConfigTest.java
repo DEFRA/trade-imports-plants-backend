@@ -6,16 +6,18 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertO
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
 class ProxyConfigTest {
-import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
     private final ProxyConfig proxyConfig = new ProxyConfig();
 
