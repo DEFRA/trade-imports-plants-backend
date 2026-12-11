@@ -9,6 +9,7 @@ public final class LogFields {
 
   public static final String EVENT_REFERENCE = "event.reference";
   public static final String EVENT_REASON = "event.reason";
+  public static final String TENANT_ID = "tenant.id";
   public static final String USER_ID = "user.id";
   public static final String TENANT_MESSAGE = "tenant.message";
   public static final String HTTP_REQUEST_METHOD = "http.request.method";
