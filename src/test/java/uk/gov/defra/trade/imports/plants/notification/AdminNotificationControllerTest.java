@@ -171,10 +171,8 @@ class AdminNotificationControllerTest {
     void deleteAll_shouldAnswerWithHowManyWereDeleted() throws Exception {
         when(notificationService.deleteAll(new AuditContext("trace-1", "user-1"))).thenReturn(4231);
 
-        mockMvc.perform(delete("/notifications/all")
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1"))
+        mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(4231));
 
@@ -186,10 +184,8 @@ class AdminNotificationControllerTest {
         when(notificationService.deleteAll(new AuditContext("trace-1", "user-1"))).thenReturn(4231);
 
         List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
-            mockMvc.perform(delete("/notifications/all")
-                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                    .header(TRACE_ID_HEADER, "trace-1")
-                    .header(NotificationController.HEADER_USER_ID, "user-1"))
+            mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER)
+                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
                 .andExpect(status().isOk()));
 
         ILoggingEvent line = assertOneLine(lines, Level.INFO, "Delete of all notifications requested");
@@ -200,10 +196,8 @@ class AdminNotificationControllerTest {
     void deleteAll_shouldAnswerWithZero_whenThereWasNothingToDelete() throws Exception {
         when(notificationService.deleteAll(any())).thenReturn(0);
 
-        mockMvc.perform(delete("/notifications/all")
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1"))
+        mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER)
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(0));
     }
