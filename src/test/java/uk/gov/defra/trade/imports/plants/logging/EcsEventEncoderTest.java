@@ -194,6 +194,12 @@ class EcsEventEncoderTest {
 
     assertThat(line.path("http").path("request").asText()).isEqualTo("GET /notifications");
     assertThat(line.toString()).doesNotContain("\"method\"");
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(
+            status ->
+                status
+                    .getMessage()
+                    .contains("Field http.request.method is not written: request holds a value"));
   }
 
   @Test
@@ -210,6 +216,10 @@ class EcsEventEncoderTest {
 
     assertThat(line.path("http").path("request").path("method").asText()).isEqualTo("GET");
     assertThat(line.path("http").path("request").isObject()).isTrue();
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(
+            status ->
+                status.getMessage().contains("Field http.request is not written: it holds an object"));
   }
 
   @Test
