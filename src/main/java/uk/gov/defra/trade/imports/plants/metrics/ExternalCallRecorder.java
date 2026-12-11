@@ -16,7 +16,6 @@ import uk.gov.defra.trade.imports.plants.logging.LogFields;
  * Records each call to a dependency as the timer {@code external.call.duration} and the
  * distribution summary {@code external.call.failure} (1 for a failure, 0 for a success), both
  * tagged {@code dependency} and {@code operation}, and logs it with the ECS {@code event.*} fields.
- * A failure's line also carries the throwable.
  */
 @Slf4j
 @Component
