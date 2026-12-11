@@ -7,12 +7,10 @@ package uk.gov.defra.trade.imports.plants.logging;
  */
 public final class ExceptionWithoutInput extends RuntimeException {
 
-  private static final String MESSAGE_PREFIX = "Exception whose message can quote its input: ";
-
   private final String originalType;
 
   private ExceptionWithoutInput(String originalType) {
-    super(MESSAGE_PREFIX + originalType, null, false, true);
+    super("Exception whose message can quote its input: " + originalType, null, false, true);
     this.originalType = originalType;
   }
 
