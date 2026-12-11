@@ -4,11 +4,11 @@ import { checkLogDirectory } from './check-log-directory.js'
 
 const logDirectoryFrom = (args) => {
   const DEFAULT_LOG_DIRECTORY = '../../target/ecs-logs'
-  const flag = args.indexOf('--logs')
-  if (flag === -1) {
+  const logsFlagIndex = args.indexOf('--logs')
+  if (logsFlagIndex === -1) {
     return resolve(DEFAULT_LOG_DIRECTORY)
   }
-  const directory = args[flag + 1]
+  const directory = args[logsFlagIndex + 1]
   if (directory === undefined || directory.startsWith('--')) {
     return undefined
   }
