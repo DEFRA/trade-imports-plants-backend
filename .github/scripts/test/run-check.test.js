@@ -49,6 +49,23 @@ describe('run-check', () => {
     assert.equal(stdout, SUMMARY_OF_ONE_LINE)
   })
 
+  test('Should exit 1 and write the problem to stderr when the directory holds a line CDP drops a field from', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'run-check-'))
+    writeFileSync(
+      join(directory, 'flat-key.log'),
+      `${lineWith({ 'http.request.method': 'GET' })}\n`
+    )
+
+    const { status, stdout, stderr } = runCheckWith(['--logs', directory])
+
+    assert.equal(status, 1)
+    assert.equal(stdout, '')
+    assert.equal(
+      stderr,
+      'flat-key.log:1 "Request received": dropped http.request.method\n'
+    )
+  })
+
   test('Should check ../../target/ecs-logs when --logs is absent', () => {
     const root = mkdtempSync(join(tmpdir(), 'run-check-'))
     writeKeptLineTo(join(root, 'target', 'ecs-logs'))
