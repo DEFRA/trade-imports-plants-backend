@@ -88,6 +88,36 @@ describe('checkLogs', () => {
     ])
   })
 
+  test('Should quote the raw line, not undefined, for a JSON line with no message', () => {
+    const text = '{"log.level":"INFO","http.request.method":"GET"}'
+
+    const { problems } = checkOne(text)
+
+    assert.deepEqual(problems, [
+      `unit.log:1 "${text}": dropped http.request.method`
+    ])
+  })
+
+  test('Should report a repeated top-level key together with the field CDP drops from the line', () => {
+    const { problems } = checkOne('{"message":"Request received","a":1,"a":2}')
+
+    assert.deepEqual(problems, [
+      'unit.log:1 "Request received": dropped a',
+      'unit.log:1 "Request received": repeated key a'
+    ])
+  })
+
+  test('Should report a key written two ways as a repeated key', () => {
+    const { problems } = checkOne(
+      '{"message":"Request received","a":1,"\\u0061":2}'
+    )
+
+    assert.deepEqual(problems, [
+      'unit.log:1 "Request received": dropped a',
+      'unit.log:1 "Request received": repeated key a'
+    ])
+  })
+
   test('Should find no problem in a health check line', () => {
     const { problems } = checkOne(
       lineWith({
