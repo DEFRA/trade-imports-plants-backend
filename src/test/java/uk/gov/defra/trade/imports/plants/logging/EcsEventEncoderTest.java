@@ -9,7 +9,10 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -325,6 +328,30 @@ class EcsEventEncoderTest {
                 + "java.lang.IllegalStateException"
                 + System.lineSeparator()
                 + "\tat ");
+  }
+
+  @Test
+  void encode_shouldWriteEveryLogFieldsKey() throws Exception {
+    List<String> keys = logFieldsKeys();
+
+    assertThat(keys).isNotEmpty();
+    for (String key : keys) {
+      String value = "value of " + key;
+      JsonNode line = encode(logged(() -> LOG.atInfo().addKeyValue(key, value).log("Logged")));
+      JsonNode written =
+          key.startsWith("error.") ? line.path(key) : line.at("/" + key.replace('.', '/'));
+      assertThat(written.asText()).as(key).isEqualTo(value);
+    }
+  }
+
+  private static List<String> logFieldsKeys() throws IllegalAccessException {
+    List<String> keys = new ArrayList<>();
+    for (Field field : LogFields.class.getFields()) {
+      if (field.getType() == String.class) {
+        keys.add((String) field.get(null));
+      }
+    }
+    return keys;
   }
 
   private static ILoggingEvent logged(ThrowingRunnable logging) {
