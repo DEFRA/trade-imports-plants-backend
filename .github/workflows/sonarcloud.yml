@@ -50,7 +50,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .github/scripts/.nvmrc
 
       - name: Check every log line is kept whole by CDP
         run: npm --prefix .github/scripts run check
