@@ -18,6 +18,7 @@ import java.util.Map;
 import org.slf4j.LoggerFactory;
 import org.slf4j.event.KeyValuePair;
 import uk.gov.defra.trade.imports.plants.logging.EcsEventEncoder;
+import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
 public final class CapturedLogs {
 
@@ -119,6 +120,16 @@ public final class CapturedLogs {
 
   private static String textOf(Object value) {
     return value == null ? null : value.toString();
+  }
+
+  public static void assertLogsStandInFor(
+      ILoggingEvent line, Class<? extends Throwable> original) {
+    String message = "Exception whose message can quote its input: " + original.getName();
+    assertCause(line, ExceptionWithoutInput.class, message);
+    assertThat(line.getThrowableProxy().getCause()).isNull();
+    JsonNode written = asWrittenByEcsEncoder(line);
+    assertThat(written.path("error.type").asText()).isEqualTo(original.getName());
+    assertThat(written.path("error.message").asText()).isEqualTo(message);
   }
 
   public static Map<String, Object> keyValues(ILoggingEvent event) {
