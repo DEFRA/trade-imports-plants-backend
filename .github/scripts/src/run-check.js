@@ -18,11 +18,11 @@ const logDirectoryFrom = (args) => {
 const logDirectory = logDirectoryFrom(process.argv.slice(2))
 if (logDirectory === undefined) {
   process.stderr.write('--logs needs a directory\n')
-  process.exit(1)
+  process.exitCode = 1
+} else {
+  const { exitCode, messages } = checkLogDirectory(logDirectory)
+  const output = exitCode === 0 ? process.stdout : process.stderr
+
+  output.write(`${messages.join('\n')}\n`)
+  process.exitCode = exitCode
 }
-
-const { exitCode, messages } = checkLogDirectory(logDirectory)
-const output = exitCode === 0 ? process.stdout : process.stderr
-
-output.write(`${messages.join('\n')}\n`)
-process.exit(exitCode)
