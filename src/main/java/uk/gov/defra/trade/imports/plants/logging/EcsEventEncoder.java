@@ -40,11 +40,7 @@ public class EcsEventEncoder extends EcsEncoder {
 
   private static final Set<String> NESTED_PREFIXES =
       Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
-  private static final String ERROR_PREFIX = "error.";
-  private static final String ERROR_CODE = "error.code";
   private static final String DATASET_KEY = "event.dataset";
-  private static final String LOGGER_KEY = "log.logger";
-  private static final String THREAD_KEY = "process.thread.name";
 
   private String serviceName;
 
@@ -91,10 +87,10 @@ public class EcsEventEncoder extends EcsEncoder {
 
   private void nestLoggerAndThread(ILoggingEvent event, Map<String, Object> nested) {
     if (event.getLoggerName() != null) {
-      putNestedUnlessItCollides(LOGGER_KEY, event.getLoggerName(), nested);
+      putNestedUnlessItCollides("log.logger", event.getLoggerName(), nested);
     }
     if (event.getThreadName() != null) {
-      putNestedUnlessItCollides(THREAD_KEY, event.getThreadName(), nested);
+      putNestedUnlessItCollides("process.thread.name", event.getThreadName(), nested);
     }
   }
 
@@ -104,7 +100,7 @@ public class EcsEventEncoder extends EcsEncoder {
     for (KeyValuePair pair : keyValuePairsOf(event)) {
       if (isNested(pair.key)) {
         nestCallerField(pair.key, pair.value, nested);
-      } else if (pair.key.startsWith(ERROR_PREFIX)) {
+      } else if (pair.key.startsWith("error.")) {
         if (!throwableWritesTheErrorFields) {
           appendField(pair.key, pair.value, builder);
         }
@@ -123,7 +119,7 @@ public class EcsEventEncoder extends EcsEncoder {
   }
 
   private static boolean isNested(String key) {
-    return ERROR_CODE.equals(key) || NESTED_PREFIXES.stream().anyMatch(key::startsWith);
+    return "error.code".equals(key) || NESTED_PREFIXES.stream().anyMatch(key::startsWith);
   }
 
   @SuppressWarnings("unchecked")
