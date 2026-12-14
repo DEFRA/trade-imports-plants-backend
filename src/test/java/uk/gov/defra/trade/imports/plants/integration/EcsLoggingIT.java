@@ -87,7 +87,7 @@ class EcsLoggingIT extends IntegrationBase {
             () -> mockMvc.perform(get("/actuator/info")).andExpect(status().isNotFound()));
 
     JsonNode logJson =
-        console.firstJsonLine(line -> line.path("message").asText().equals("Response sent"));
+        console.firstJsonLineWithMessage("Response sent");
 
     assertThat(logJson.path("http").path("response").path("status_code").asInt()).isEqualTo(404);
     assertThat(logJson.has("http.response.status_code")).isFalse();

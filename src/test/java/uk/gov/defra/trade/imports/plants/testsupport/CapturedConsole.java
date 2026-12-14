@@ -49,6 +49,10 @@ public final class CapturedConsole implements AutoCloseable {
                     "None of the " + lines.size() + " captured console JSON lines matches"));
   }
 
+  public JsonNode firstJsonLineWithMessage(String message) {
+    return firstJsonLine(line -> line.path("message").asText().equals(message));
+  }
+
   private static JsonNode parse(String line) {
     try {
       return JSON.readTree(line);
