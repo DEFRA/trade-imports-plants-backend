@@ -51,7 +51,7 @@ class EcsEventEncoderTest {
                     .addKeyValue("event.action", "mongodb/find")
                     .addKeyValue("event.outcome", "success")
                     .addKeyValue("event.duration", 2_882_625L)
-                    .log("External call mongodb/find success in 2 ms"));
+                    .log("External call succeeded"));
 
     JsonNode line = encode(event);
 
