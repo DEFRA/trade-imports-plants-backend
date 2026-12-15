@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { checkLogDirectory } from '../src/check-log-directory.js'
+import {
+  checkLogDirectory,
+  SERVICE_NAME,
+  serviceNameOf
+} from '../src/check-log-directory.js'
 import { lineWith } from './support/ecs-line.js'
 
 const KEPT_LINE = lineWith({})
@@ -19,6 +23,31 @@ const directoryHolding = (t, files) => {
   }
   return directory
 }
+
+describe('serviceNameOf', () => {
+  test('Should drop the log-check suffix from the package name', () => {
+    assert.equal(
+      serviceNameOf('trade-imports-example-log-check'),
+      'trade-imports-example'
+    )
+  })
+
+  test('Should drop only a suffix, not the same words inside the name', () => {
+    assert.equal(
+      serviceNameOf('trade-imports-log-check-example'),
+      'trade-imports-log-check-example'
+    )
+  })
+
+  test("Should name the service after this package's own name", () => {
+    const { name } = JSON.parse(
+      readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+    )
+
+    assert.match(name, /-log-check$/)
+    assert.equal(SERVICE_NAME, serviceNameOf(name))
+  })
+})
 
 describe('checkLogDirectory', () => {
   test('Should pass a directory whose lines CDP keeps whole', (t) => {

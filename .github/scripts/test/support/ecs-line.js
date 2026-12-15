@@ -1,4 +1,4 @@
-const SERVICE_NAME = 'trade-imports-plants-backend'
+import { SERVICE_NAME } from '../../src/check-log-directory.js'
 
 export const SERVICE = { serviceName: SERVICE_NAME, serviceVersion: 'test' }
 
