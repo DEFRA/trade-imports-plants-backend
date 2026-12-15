@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <property name="ecs.log.name" value="integration"/>
+    <property name="ecs.log.name" value="${ecs.log.name:-integration}"/>
 
     <include resource="logback-common.xml"/>
     <include resource="logback-console-appender.xml"/>

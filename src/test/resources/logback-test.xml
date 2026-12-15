@@ -2,7 +2,7 @@
 <configuration>
     <property name="service.version" value="test"/>
     <property name="service.name" value="trade-imports-plants-backend"/>
-    <property name="ecs.log.name" value="unit"/>
+    <property name="ecs.log.name" value="${ecs.log.name:-unit}"/>
 
     <include resource="logback-ecs-file-appender.xml"/>
 
