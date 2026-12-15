@@ -162,7 +162,10 @@ class MongoAvailabilityTest {
     List<ILoggingEvent> lines =
         loggedBy(
             MongoAvailability.class,
-            () -> report(availability, secondary(FIRST), secondary(SECOND)));
+            () -> {
+              report(availability, secondary(FIRST), secondary(SECOND));
+              report(availability, secondary(FIRST), secondary(SECOND));
+            });
 
     assertThat(availability.state()).isEqualTo(Availability.UNAVAILABLE);
     ILoggingEvent line =
