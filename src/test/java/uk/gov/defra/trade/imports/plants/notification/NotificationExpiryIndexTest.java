@@ -71,8 +71,8 @@ class NotificationExpiryIndexTest {
             "notification.ttl.expiry.enabled=true", "notification.ttl.environment=dev")
         .run(context -> {
           MongoTemplate mongoTemplate = context.getBean(MongoTemplate.class);
-          when(mongoTemplate.indexOps(NotificationAggregate.class))
-              .thenReturn(mock(IndexOperations.class));
+          IndexOperations indexOperations = mock(IndexOperations.class);
+          when(mongoTemplate.indexOps(NotificationAggregate.class)).thenReturn(indexOperations);
 
           List<ILoggingEvent> events =
               CapturedLogs.loggedBy(
