@@ -88,6 +88,22 @@ describe('checkLogs', () => {
     ])
   })
 
+  test('Should report a line whose key holds a raw control character', () => {
+    const { problems } = checkOne('{"a\tb":1,"message":"m"}')
+
+    assert.deepEqual(problems, [
+      'unit.log:1 "{"a\tb":1,"message":"m"}": dropped temp_log'
+    ])
+  })
+
+  test('Should report a line with a stray colon', () => {
+    const { problems } = checkOne('{"a"::1,"message":"m"}')
+
+    assert.deepEqual(problems, [
+      'unit.log:1 "{"a"::1,"message":"m"}": dropped temp_log'
+    ])
+  })
+
   test('Should quote the raw line, not undefined, for a JSON line with no message', () => {
     const text = '{"log.level":"INFO","http.request.method":"GET"}'
 

@@ -1,5 +1,13 @@
 import { createPipeline } from '@defra/cdp-log-pipeline'
 
+const zeroOrOneParsedValuesOf = (token) => {
+  try {
+    return [JSON.parse(token)]
+  } catch {
+    return []
+  }
+}
+
 const topLevelKeysOf = (text) => {
   const JSON_TOKENS = /"(?:[^"\\]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"|[{}[\]:]/g
   const OPENERS = new Set(['{', '['])
@@ -12,7 +20,7 @@ const topLevelKeysOf = (text) => {
     const isKeyOfTopLevelObject =
       depth === 1 && !OPENERS.has(token) && tokens[index + 1] === ':'
     if (isKeyOfTopLevelObject) {
-      keys.push(JSON.parse(token))
+      keys.push(...zeroOrOneParsedValuesOf(token))
     }
   })
   return keys
