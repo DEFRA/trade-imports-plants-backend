@@ -3,16 +3,17 @@ import { resolve } from 'node:path'
 import { checkLogDirectory } from './check-log-directory.js'
 
 const logDirectoryFrom = (args) => {
-  const DEFAULT_LOG_DIRECTORY = '../../target/ecs-logs'
+  const DEFAULT_LOG_DIRECTORY = 'target/ecs-logs'
+  const repoRoot = resolve(import.meta.dirname, '../../..')
   const logsFlagIndex = args.indexOf('--logs')
   if (logsFlagIndex === -1) {
-    return resolve(DEFAULT_LOG_DIRECTORY)
+    return resolve(repoRoot, DEFAULT_LOG_DIRECTORY)
   }
   const directory = args[logsFlagIndex + 1]
   if (directory === undefined || directory.startsWith('--')) {
     return undefined
   }
-  return resolve(directory)
+  return resolve(repoRoot, directory)
 }
 
 const logDirectory = logDirectoryFrom(process.argv.slice(2))

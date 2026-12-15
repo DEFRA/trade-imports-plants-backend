@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { lineWith } from './support/ecs-line.js'
 
 const RUN_CHECK = fileURLToPath(new URL('../src/run-check.js', import.meta.url))
+const REPO_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 
 const runCheckWith = (args, options = {}) =>
   spawnSync(process.execPath, [RUN_CHECK, ...args], {
@@ -66,15 +67,33 @@ describe('run-check', () => {
     )
   })
 
-  test('Should check ../../target/ecs-logs when --logs is absent', () => {
-    const root = mkdtempSync(join(tmpdir(), 'run-check-'))
-    writeKeptLineTo(join(root, 'target', 'ecs-logs'))
-    const workingDirectory = join(root, 'a', 'b')
-    mkdirSync(workingDirectory, { recursive: true })
+  test("Should check the repo's target/ecs-logs when --logs is absent, whatever the working directory", () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'run-check-'))
 
-    const { status, stdout } = runCheckWith([], { cwd: workingDirectory })
+    const withoutLogs = runCheckWith([], { cwd: workingDirectory })
+    const withRepoLogs = runCheckWith(
+      ['--logs', join(REPO_ROOT, 'target', 'ecs-logs')],
+      { cwd: workingDirectory }
+    )
 
-    assert.equal(status, 0)
-    assert.equal(stdout, SUMMARY_OF_ONE_LINE)
+    assert.equal(withoutLogs.status, withRepoLogs.status)
+    assert.equal(withoutLogs.stdout, withRepoLogs.stdout)
+    assert.equal(withoutLogs.stderr, withRepoLogs.stderr)
+  })
+
+  test('Should resolve a relative --logs against the repo, not the working directory', () => {
+    const workingDirectory = mkdtempSync(join(tmpdir(), 'run-check-'))
+
+    const relativeToRepo = runCheckWith(['--logs', 'target/ecs-logs'], {
+      cwd: workingDirectory
+    })
+    const absolute = runCheckWith(
+      ['--logs', join(REPO_ROOT, 'target', 'ecs-logs')],
+      { cwd: workingDirectory }
+    )
+
+    assert.equal(relativeToRepo.status, absolute.status)
+    assert.equal(relativeToRepo.stdout, absolute.stdout)
+    assert.equal(relativeToRepo.stderr, absolute.stderr)
   })
 })
