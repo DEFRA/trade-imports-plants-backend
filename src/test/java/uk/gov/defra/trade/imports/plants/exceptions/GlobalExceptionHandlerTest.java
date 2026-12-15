@@ -14,15 +14,20 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedB
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -262,6 +267,107 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleException_shouldLogOneErrorWithAFixedMessageAndTheThrowable() {
+        MDC.put(TRACE_ID, "trace-9");
+        RuntimeException exception = new RuntimeException("database down");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Unexpected error",
+            Map.of(),
+            RuntimeException.class,
+            "database down");
+    }
+
+    @Test
+    void handleConstraintViolationException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        ConstraintViolationException exception = createConstraintViolationException(
+            "findAll.page", "must be greater than or equal to 1");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class,
+            () -> exceptionHandler.handleConstraintViolationException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Constraint violation",
+            Map.of(),
+            ConstraintViolationException.class,
+            exception.getMessage());
+    }
+
+    @Test
+    void handleBadRequestException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        BadRequestException exception = new BadRequestException("Page size is too large");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleBadRequestException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Bad request",
+            Map.of(),
+            BadRequestException.class,
+            "Page size is too large");
+    }
+
+    @Test
+    void handleOptimisticLockingFailure_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        OptimisticLockingFailureException exception =
+            new OptimisticLockingFailureException("Stale concurrency token");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class,
+            () -> exceptionHandler.handleOptimisticLockingFailure(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Stale-concurrencyToken conflict",
+            Map.of(),
+            OptimisticLockingFailureException.class,
+            "Stale concurrency token");
+    }
+
+    @Test
+    void handleNotFoundException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleNotFoundException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Resource not found",
+            Map.of(),
+            NotFoundException.class,
+            "Notification with id 12345 not found");
+    }
+
+    @Test
+    void handleConflictException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        ConflictException exception = new ConflictException("Notification already exists");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleConflictException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Resource conflict",
+            Map.of(),
+            ConflictException.class,
+            "Notification already exists");
+    }
+
+    @Test
     void handleException_shouldReturnInternalServerError_forIllegalStateException() {
         IllegalStateException exception = new IllegalStateException("Invalid state");
 
@@ -346,6 +452,19 @@ class GlobalExceptionHandlerTest {
         assertThat(properties).satisfiesAnyOf(
             p -> assertThat(p).isNull(),
             p -> assertThat(p).doesNotContainKey("traceId"));
+    }
+
+    private ConstraintViolationException createConstraintViolationException(
+            String propertyPath, String message) {
+        Path path = mock(Path.class);
+        when(path.toString()).thenReturn(propertyPath);
+
+        @SuppressWarnings("unchecked")
+        ConstraintViolation<Object> violation = mock(ConstraintViolation.class);
+        when(violation.getPropertyPath()).thenReturn(path);
+        when(violation.getMessage()).thenReturn(message);
+
+        return new ConstraintViolationException(Set.of(violation));
     }
 
     private MethodArgumentNotValidException createValidationException(FieldError... fieldErrors) {
