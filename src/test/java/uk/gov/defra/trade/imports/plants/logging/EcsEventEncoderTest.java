@@ -1,7 +1,10 @@
 package uk.gov.defra.trade.imports.plants.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.logging.LogFields.HTTP_REQUEST_METHOD;
+import static uk.gov.defra.trade.imports.plants.logging.LogFields.TENANT_ID;
 import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.logging.LogFields.URL_PATH;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.LoggerContext;
@@ -105,9 +108,9 @@ class EcsEventEncoderTest {
   void encode_shouldNestTheMdcEntriesWithAMappedPrefix_andShareOneObjectPerFirstSegment()
       throws IOException {
     MDC.put(TRACE_ID, "trace-from-the-caller");
-    MDC.put("tenant.id", "5900001");
-    MDC.put("http.request.method", "GET");
-    MDC.put("url.path", "/notifications");
+    MDC.put(TENANT_ID, "5900001");
+    MDC.put(HTTP_REQUEST_METHOD, "GET");
+    MDC.put(URL_PATH, "/notifications");
     ILoggingEvent event =
         logged(
             () ->
@@ -128,8 +131,8 @@ class EcsEventEncoderTest {
     assertThat(line.path("http").path("response").path("status_code").isIntegralNumber()).isTrue();
     assertThat(line.path("http").path("response").path("status_code").asInt()).isEqualTo(200);
     assertThat(line.fieldNames()).toIterable().noneMatch(name -> name.startsWith("http."));
-    assertThat(line.has("trace.id")).isFalse();
-    assertThat(line.has("tenant.id")).isFalse();
+    assertThat(line.has(TRACE_ID)).isFalse();
+    assertThat(line.has(TENANT_ID)).isFalse();
   }
 
   @Test
@@ -190,7 +193,7 @@ class EcsEventEncoderTest {
             () ->
                 LOG.atInfo()
                     .addKeyValue("http.request", "GET /notifications")
-                    .addKeyValue("http.request.method", "GET")
+                    .addKeyValue(HTTP_REQUEST_METHOD, "GET")
                     .log("Request received"));
 
     JsonNode line = encode(event);
@@ -211,7 +214,7 @@ class EcsEventEncoderTest {
         logged(
             () ->
                 LOG.atInfo()
-                    .addKeyValue("http.request.method", "GET")
+                    .addKeyValue(HTTP_REQUEST_METHOD, "GET")
                     .addKeyValue("http.request", "GET /notifications")
                     .log("Request received"));
 
