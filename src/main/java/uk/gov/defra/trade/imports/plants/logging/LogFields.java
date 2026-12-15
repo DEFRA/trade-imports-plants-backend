@@ -3,7 +3,8 @@ package uk.gov.defra.trade.imports.plants.logging;
 import org.slf4j.spi.LoggingEventBuilder;
 
 /**
- * The keys of the key-value pairs a log line carries its context in, each a field CDP keeps.
+ * The keys of the key-value pairs a log line carries its context in, and helpers that add a
+ * value to a line unless it is null.
  */
 public final class LogFields {
 
