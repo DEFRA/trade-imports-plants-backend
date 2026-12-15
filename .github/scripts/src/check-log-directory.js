@@ -31,7 +31,8 @@ const logFilesIn = (directory) =>
  *
  * @param {string} directory - the directory the tests wrote their log lines to
  * @returns {{ exitCode: number, messages: string[] }} 1 and the problems when
- *   a line is not kept whole or no line was checked, otherwise 0 and a summary
+ *   the directory is missing, holds no line to check or holds a line CDP would
+ *   not keep whole; otherwise 0 and a summary
  */
 export const checkLogDirectory = (directory) => {
   if (!existsSync(directory)) {
