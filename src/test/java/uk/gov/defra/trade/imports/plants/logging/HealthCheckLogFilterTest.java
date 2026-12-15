@@ -21,8 +21,8 @@ class HealthCheckLogFilterTest {
   }
 
   @Test
-  void decide_shouldStayNeutral_whenTheRequestPathIsAnotherPage() {
-    assertThat(filter.decide(eventForPath("/notifications"))).isEqualTo(FilterReply.NEUTRAL);
+  void decide_shouldStayNeutral_whenTheRequestPathIsTheInfoEndpoint() {
+    assertThat(filter.decide(eventForPath("/info"))).isEqualTo(FilterReply.NEUTRAL);
   }
 
   @Test
