@@ -143,6 +143,12 @@ class EcsEventEncoderTest {
     assertThat(line.path("process").path("thread").path("name").asText()).isNotBlank();
     assertThat(line.has("log.logger")).isFalse();
     assertThat(line.has("process.thread.name")).isFalse();
+  }
+
+  @Test
+  void encode_shouldWriteTheLogLevelFlat() throws IOException {
+    JsonNode line = encode(logged(() -> LOG.info("Started")));
+
     assertThat(line.path("log.level").asText()).isEqualTo("INFO");
   }
 
