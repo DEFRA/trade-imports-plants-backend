@@ -98,7 +98,7 @@ class AdminNotificationControllerTest {
     }
 
     @Test
-    void delete_shouldLogTheReferenceNumbersAndTheUserWhoAsked() throws Exception {
+    void delete_shouldLogTheNotificationCountAndTheUserWhoAsked() throws Exception {
         List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
             mockMvc.perform(delete("/notifications")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -113,7 +113,7 @@ class AdminNotificationControllerTest {
             Level.INFO,
             "Delete of notifications requested",
             Map.of(
-                "tenant.message", "referenceNumbers " + REFERENCE,
+                "tenant.message", "notificationCount 1",
                 "user.id", "user-1"));
     }
 
