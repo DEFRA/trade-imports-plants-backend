@@ -17,6 +17,14 @@ const runCheckWith = (args, options = {}) =>
     ...options
   })
 
+const environmentWithInitCwd = (initCwd) => {
+  const environment = { ...process.env }
+  delete environment.INIT_CWD
+  return initCwd === undefined
+    ? environment
+    : { ...environment, INIT_CWD: initCwd }
+}
+
 const writeKeptLineTo = (directory) => {
   mkdirSync(directory, { recursive: true })
   writeFileSync(join(directory, 'app.log'), `${lineWith({})}\n`)
@@ -81,19 +89,29 @@ describe('run-check', () => {
     assert.equal(withoutLogs.stderr, withRepoLogs.stderr)
   })
 
-  test('Should resolve a relative --logs against the repo, not the working directory', () => {
+  test('Should resolve a relative --logs against the working directory when run without npm', () => {
     const workingDirectory = mkdtempSync(join(tmpdir(), 'run-check-'))
+    writeKeptLineTo(join(workingDirectory, 'logs'))
 
-    const relativeToRepo = runCheckWith(['--logs', 'target/ecs-logs'], {
-      cwd: workingDirectory
+    const { status, stdout } = runCheckWith(['--logs', 'logs'], {
+      cwd: workingDirectory,
+      env: environmentWithInitCwd(undefined)
     })
-    const absolute = runCheckWith(
-      ['--logs', join(REPO_ROOT, 'target', 'ecs-logs')],
-      { cwd: workingDirectory }
-    )
 
-    assert.equal(relativeToRepo.status, absolute.status)
-    assert.equal(relativeToRepo.stdout, absolute.stdout)
-    assert.equal(relativeToRepo.stderr, absolute.stderr)
+    assert.equal(status, 0)
+    assert.equal(stdout, SUMMARY_OF_ONE_LINE)
+  })
+
+  test('Should resolve a relative --logs against the directory npm was run from', () => {
+    const npmDirectory = mkdtempSync(join(tmpdir(), 'run-check-'))
+    writeKeptLineTo(join(npmDirectory, 'logs'))
+
+    const { status, stdout } = runCheckWith(['--logs', 'logs'], {
+      cwd: mkdtempSync(join(tmpdir(), 'run-check-')),
+      env: environmentWithInitCwd(npmDirectory)
+    })
+
+    assert.equal(status, 0)
+    assert.equal(stdout, SUMMARY_OF_ONE_LINE)
   })
 })

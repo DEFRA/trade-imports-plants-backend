@@ -13,7 +13,7 @@ const logDirectoryFrom = (args) => {
   if (directory === undefined || directory.startsWith('--')) {
     return undefined
   }
-  return resolve(repoRoot, directory)
+  return resolve(process.env.INIT_CWD ?? process.cwd(), directory)
 }
 
 const logDirectory = logDirectoryFrom(process.argv.slice(2))
