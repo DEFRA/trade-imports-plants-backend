@@ -31,7 +31,7 @@ public final class LogFields {
     return userId == null ? line : line.addKeyValue(USER_ID, userId);
   }
 
-  /** Adds the notification reference to the line, unless the reference is null. */
+  /** Adds the reference to the line as its event reference, unless the reference is null. */
   public static LoggingEventBuilder withReference(LoggingEventBuilder line, String referenceNumber) {
     return referenceNumber == null ? line : line.addKeyValue(EVENT_REFERENCE, referenceNumber);
   }
