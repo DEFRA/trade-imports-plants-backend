@@ -764,6 +764,38 @@ class NotificationServiceTest {
             .isInstanceOf(NotFoundException.class));
     }
 
+    private static void assertOnlyNotFoundLogged(ThrowingRunnable action) {
+        assertOneLineWithFields(
+            loggedBy(NotificationService.class, action),
+            Level.WARN,
+            "Trader notification not found",
+            Map.of(
+                "event.reference", REFERENCE,
+                "event.reason", "notification-not-found"));
+    }
+
+    @Test
+    void findFulfilmentsView_shouldLogTheReference_whenReferenceDoesNotExist() {
+        when(notificationRepository.findFulfilmentsViewByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(false);
+
+        assertOnlyNotFoundLogged(() -> assertThatThrownBy(
+            () -> notificationService.findFulfilmentsView(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
+    @Test
+    void submitNotification_shouldLogTheReference_whenReferenceDoesNotExist() {
+        when(notificationRepository.findByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(false);
+
+        assertOnlyNotFoundLogged(() -> assertThatThrownBy(
+            () -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
     @Test
     void copyNotification_shouldLogTheReferenceUnderAFixedMessage() {
         repositoryHolds(stored(NotificationStatus.DRAFT));
