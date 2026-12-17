@@ -335,19 +335,15 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleNotFoundException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+    void handleNotFoundException_shouldWriteNoLogLine() {
         NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
 
         List<ILoggingEvent> lines = loggedBy(
-            GlobalExceptionHandler.class, () -> exceptionHandler.handleNotFoundException(exception));
+            GlobalExceptionHandler.class,
+            Level.TRACE,
+            () -> exceptionHandler.handleNotFoundException(exception));
 
-        assertOneLineWithFieldsAndCause(
-            lines,
-            Level.WARN,
-            "Resource not found",
-            Map.of(),
-            NotFoundException.class,
-            "Notification with id 12345 not found");
+        assertThat(lines).isEmpty();
     }
 
     @Test

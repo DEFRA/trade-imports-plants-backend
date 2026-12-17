@@ -18,7 +18,7 @@ import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
 
 /**
  * Turns application exceptions into RFC 7807 {@link ProblemDetail} responses that carry the
- * request's trace id, and logs each one.
+ * request's trace id, and logs each one apart from a {@link NotFoundException}.
  */
 @RestControllerAdvice
 @Slf4j
@@ -150,12 +150,10 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handle not found errors (404 Not Found).
+     * Handle not found errors (404 Not Found), writing no log line.
      */
     @ExceptionHandler(NotFoundException.class)
     public ProblemDetail handleNotFoundException(NotFoundException ex) {
-        log.warn("Resource not found", ex);
-
         return ProblemDetailsFactory.problemDetail(
             HttpStatus.NOT_FOUND, TYPE_NOT_FOUND, "Resource Not Found", ex.getMessage());
     }

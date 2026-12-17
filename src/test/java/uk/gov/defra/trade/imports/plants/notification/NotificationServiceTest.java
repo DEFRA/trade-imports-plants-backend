@@ -640,6 +640,19 @@ class NotificationServiceTest {
     }
 
     @Test
+    void deleteByReferenceNumbers_shouldLogTheMissingReferenceNumbers_whenAnyReferenceIsMissing() {
+        List<ILoggingEvent> lines = loggedBy(NotificationService.class, this::deleteWithAMissingReference);
+
+        assertOneLineWithFields(
+            lines,
+            Level.WARN,
+            "Notifications to delete not found",
+            Map.of(
+                "tenant.message", "missingReferenceNumbers 26-MSSNG1",
+                "event.reason", "notification-not-found"));
+    }
+
+    @Test
     void deleteByReferenceNumbers_shouldDeleteNothing_whenAnyReferenceIsMissing() {
         deleteWithAMissingReference();
 
