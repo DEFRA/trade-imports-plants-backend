@@ -10,7 +10,7 @@ See `README.md` for building and running the service, and `docs/architecture.md`
 - No history: no before/after narration, no `REMOVED_*`, no `…BeforeTheChange` names, no "renamed from".
 - A name predicts what the code returns and changes. No positional boolean flags, no metaphors. One concept, one name; a rename covers the whole vocabulary.
 - Set-up used by two tests goes in the shared helper, such as `IntegrationBase`. Promoting a helper deletes the local copies.
-- Every branch that changes an outcome logs once, with the ids support searches by. Log the throwable, never only `getMessage()`. No request or response bodies at INFO.
+- Every branch that changes an outcome logs once, with the ids support searches by. Log the throwable, never only `getMessage()`. The message is fixed text: each piece of context goes in the field [`docs/best-practices/logging.md`](https://github.com/DEFRA/trade-imports-workspace/blob/main/docs/best-practices/logging.md) maps for it, and a value no field holds goes in `tenant.message`. No personal or sensitive data, bodies included, in any field at any level, apart from the excerpt that guide's Rule 6 allows.
 - A test title states what its assertions prove, and the test fails without the change it covers.
 - `mvn verify` runs Checkstyle with `config/checkstyle/code-quality.xml`. Fix a new violation; never add it to `config/checkstyle/suppressions.xml`.
 
