@@ -26,27 +26,21 @@ class AdminSecretFilterUnconfiguredTest {
     private NotificationService notificationService;
 
     @Test
-    void deleteAll_shouldReturn401_whenTheServiceHasNoAdminSecretConfigured() throws Exception {
-        mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER)
-                .header(AdminSecretFilter.HEADER_NAME, "any-secret-at-all"))
-            .andExpect(status().isUnauthorized());
-
+    void deleteAll_shouldReturn401AndLogTheRefusal_whenTheServiceHasNoAdminSecretConfigured() {
+        assertOnlyRefusalLogged(AdminSecretFilter.class, () ->
+            mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER)
+                    .header(AdminSecretFilter.HEADER_NAME, "any-secret-at-all"))
+                .andExpect(status().isUnauthorized()),
+            "admin-secret-not-configured");
         verifyNoInteractions(notificationService);
     }
 
     @Test
-    void deleteAll_shouldReturn401_whenTheServiceHasNoAdminSecretAndNoneIsOffered() throws Exception {
-        mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER))
-            .andExpect(status().isUnauthorized());
-
-        verifyNoInteractions(notificationService);
-    }
-
-    @Test
-    void deleteAll_shouldLogTheRefusalUnderAFixedMessageWithItsReasonInEventReason() {
+    void deleteAll_shouldReturn401AndLogTheRefusal_whenTheServiceHasNoAdminSecretAndNoneIsOffered() {
         assertOnlyRefusalLogged(AdminSecretFilter.class, () ->
             mockMvc.perform(deleteAllNotifications(TRACE_ID_HEADER))
                 .andExpect(status().isUnauthorized()),
             "admin-secret-not-configured");
+        verifyNoInteractions(notificationService);
     }
 }
