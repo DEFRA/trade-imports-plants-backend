@@ -1,5 +1,6 @@
 package uk.gov.defra.trade.imports.plants.testsupport;
 
+import ch.qos.logback.classic.Level;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.ByteArrayOutputStream;
@@ -24,6 +25,15 @@ public final class CapturedConsole implements AutoCloseable {
 
   public static CapturedConsole captureSystemOut() {
     return new CapturedConsole();
+  }
+
+  public static CapturedConsole captureSystemOutWhileLoggerAt(
+      String loggerName, Level level, CapturedLogs.ThrowingRunnable action) throws Exception {
+    CapturedConsole console = captureSystemOut();
+    try (console) {
+      CapturedLogs.runWithLoggerAt(loggerName, level, action);
+    }
+    return console;
   }
 
   public String text() {

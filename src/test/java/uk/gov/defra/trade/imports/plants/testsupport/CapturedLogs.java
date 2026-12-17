@@ -56,11 +56,16 @@ public final class CapturedLogs {
   }
 
   public static List<ILoggingEvent> loggedBy(Class<?> loggerOwner, Level level, ThrowingRunnable action) {
-    Logger logger = (Logger) LoggerFactory.getLogger(loggerOwner);
+    return loggedBy(loggerOwner, () -> runWithLoggerAt(loggerOwner.getName(), level, action));
+  }
+
+  public static void runWithLoggerAt(String loggerName, Level level, ThrowingRunnable action)
+      throws Exception {
+    Logger logger = (Logger) LoggerFactory.getLogger(loggerName);
     Level configuredLevel = logger.getLevel();
     logger.setLevel(level);
     try {
-      return loggedBy(loggerOwner, action);
+      action.run();
     } finally {
       logger.setLevel(configuredLevel);
     }
