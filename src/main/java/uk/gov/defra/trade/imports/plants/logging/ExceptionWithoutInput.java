@@ -18,7 +18,7 @@ public final class ExceptionWithoutInput extends RuntimeException {
    * The stand-in for an exception.
    *
    * @param original the exception whose message can quote its input
-   * @return the stand-in, to log or to carry as another exception's cause
+   * @return a stand-in naming the original's class, with its stack frames and none of its message
    */
   public static ExceptionWithoutInput standingInFor(Throwable original) {
     ExceptionWithoutInput standIn = new ExceptionWithoutInput(original.getClass().getName());
