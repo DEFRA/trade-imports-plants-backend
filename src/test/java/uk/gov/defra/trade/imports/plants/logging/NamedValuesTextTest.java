@@ -31,9 +31,9 @@ class NamedValuesTextTest {
   }
 
   @Test
-  void of_shouldLeaveOutAnEmptyCollectionAsItDoesAnOmittedValue() {
+  void of_shouldLeaveOutAnEmptyCollection() {
     assertThat(NamedValuesText.of("referenceNumbers", List.of(), "page", 2))
-        .isEqualTo(NamedValuesText.of("page", 2));
+        .isEqualTo("page 2");
     assertThat(NamedValuesText.of("referenceNumbers", List.of())).isNull();
   }
 
