@@ -268,7 +268,6 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleException_shouldLogOneErrorWithAFixedMessageAndTheThrowable() {
-        MDC.put(TRACE_ID, "trace-9");
         RuntimeException exception = new RuntimeException("database down");
 
         List<ILoggingEvent> lines = loggedBy(
