@@ -60,13 +60,10 @@ class TraceIdPropagationInterceptorTest {
   void intercept_shouldAddTraceIdHeader_whenMdcContainsTraceId() throws IOException {
     String expectedTraceId = "test-trace-id-12345";
     MDC.put(TRACE_ID, expectedTraceId);
-    byte[] body = new byte[0];
 
-    ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
+    interceptor.intercept(request, new byte[0], execution);
 
     assertThat(headers.get(TRACE_ID_HEADER)).isNotNull().containsExactly(expectedTraceId);
-    verify(execution).execute(request, body);
-    assertThat(actualResponse).isSameAs(response);
   }
 
   @ParameterizedTest
@@ -77,25 +74,22 @@ class TraceIdPropagationInterceptorTest {
     if (traceId != null) {
       MDC.put(TRACE_ID, traceId);
     }
-    byte[] body = new byte[0];
 
-    ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
+    interceptor.intercept(request, new byte[0], execution);
 
     assertThat(headers.get(TRACE_ID_HEADER)).isNull();
-    verify(execution).execute(request, body);
-    assertThat(actualResponse).isSameAs(response);
   }
 
   @Test
-  void intercept_shouldCallExecution_withCorrectArguments() throws IOException {
-    MDC.put(TRACE_ID, "trace-123");
+  void intercept_shouldForwardTheSameRequestAndBody_andReturnTheResponse() throws IOException {
     byte[] body = "request-body".getBytes();
 
-    interceptor.intercept(request, body, execution);
+    ClientHttpResponse actualResponse = interceptor.intercept(request, body, execution);
 
     verify(execution).execute(requestCaptor.capture(), bodyCaptor.capture());
     assertThat(requestCaptor.getValue()).isSameAs(request);
     assertThat(bodyCaptor.getValue()).isSameAs(body);
+    assertThat(actualResponse).isSameAs(response);
   }
 
   @Test
