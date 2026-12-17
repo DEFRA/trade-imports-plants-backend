@@ -136,6 +136,23 @@ class EcsEventEncoderTest {
   }
 
   @Test
+  void encode_shouldNestTheServerAddressAndTheFullUrl() throws IOException {
+    ILoggingEvent event =
+        logged(
+            () ->
+                LOG.atInfo()
+                    .addKeyValue("server.address", "proxy.example:3128")
+                    .addKeyValue("url.full", "http://external.example/api")
+                    .log("Proxy connection failed"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.path("server").path("address").asText()).isEqualTo("proxy.example:3128");
+    assertThat(line.path("url").path("full").asText()).isEqualTo("http://external.example/api");
+    assertThat(line.has("server.address")).isFalse();
+  }
+
+  @Test
   void encode_shouldWriteTheLoggerAndThreadNestedAndNotFlat() throws IOException {
     JsonNode line = encode(logged(() -> LOG.info("Started")));
 
