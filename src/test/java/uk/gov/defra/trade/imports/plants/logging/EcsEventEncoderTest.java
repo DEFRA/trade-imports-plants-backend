@@ -176,6 +176,24 @@ class EcsEventEncoderTest {
   }
 
   @Test
+  void encode_shouldNotWriteAnErrorKeyValuePairCdpDoesNotKeep_andWarnNamingTheKey()
+      throws IOException {
+    ILoggingEvent event =
+        logged(() -> LOG.atWarn().addKeyValue("error.id", "E-1").log("External call failed"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.has("error.id")).isFalse();
+    assertThat(line.path("error").has("id")).isFalse();
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(
+            status ->
+                status
+                    .getMessage()
+                    .contains("Field error.id is not written: CDP keeps no such error field"));
+  }
+
+  @Test
   void encode_shouldWriteTheThrowablesErrorMessageOnce_whenAnErrorMessageKeyValuePairIsAlsoGiven()
       throws IOException {
     ILoggingEvent event =

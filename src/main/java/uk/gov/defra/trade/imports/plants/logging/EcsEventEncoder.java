@@ -28,8 +28,9 @@ import org.slf4j.event.KeyValuePair;
  * {@link ExceptionWithoutInput} carries the class it stands in for as its {@code error.type}.
  *
  * <p>A field is not written, and the encoder only reports a warning to its status manager, when
- * a key-value pair's key has none of the nested prefixes and is not an {@code error.} key; when
- * an {@code error.} key-value pair is on a line that carries a throwable; when a key collides
+ * a key-value pair's key has none of the nested prefixes and is not {@code error.type},
+ * {@code error.message} or {@code error.stack_trace}; when one of those three is a key-value pair
+ * on a line that carries a throwable; when a key collides
  * with a field already on the line, as {@code event.reason} does with {@code event.reason.code};
  * or when a caller sets {@code event.dataset}.
  *
@@ -40,6 +41,8 @@ public class EcsEventEncoder extends EcsEncoder {
 
   private static final Set<String> NESTED_PREFIXES =
       Set.of("event.", "tenant.", "user.", "http.", "url.", "trace.");
+  private static final Set<String> FLAT_ERROR_KEYS =
+      Set.of("error.type", "error.message", "error.stack_trace");
   private static final String DATASET_KEY = "event.dataset";
 
   private String serviceName;
@@ -100,12 +103,14 @@ public class EcsEventEncoder extends EcsEncoder {
     for (KeyValuePair pair : keyValuePairsOf(event)) {
       if (isNested(pair.key)) {
         nestCallerField(pair.key, pair.value, nested);
-      } else if (pair.key.startsWith("error.")) {
+      } else if (FLAT_ERROR_KEYS.contains(pair.key)) {
         if (throwableWritesTheErrorFields) {
           addFieldNotWrittenWarning(pair.key, "the line's throwable writes the error fields");
         } else {
           appendField(pair.key, pair.value, builder);
         }
+      } else if (pair.key.startsWith("error.")) {
+        addFieldNotWrittenWarning(pair.key, "CDP keeps no such error field");
       } else {
         addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
       }
