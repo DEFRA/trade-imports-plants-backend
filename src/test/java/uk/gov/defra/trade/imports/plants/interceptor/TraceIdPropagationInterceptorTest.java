@@ -28,7 +28,7 @@ import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
 @ExtendWith(MockitoExtension.class)
 class TraceIdPropagationInterceptorTest {
 
-  private static final String TRACE_ID_HEADER = "x-configured-trace-header";
+  private static final String CONFIGURED_TRACE_HEADER = "x-configured-trace-header";
 
   @Mock private HttpRequest request;
 
@@ -45,7 +45,7 @@ class TraceIdPropagationInterceptorTest {
 
   @BeforeEach
   void setUp() throws IOException {
-    interceptor = new TraceIdPropagationInterceptor(TRACE_ID_HEADER);
+    interceptor = new TraceIdPropagationInterceptor(CONFIGURED_TRACE_HEADER);
     headers = new HttpHeaders();
     lenient().when(request.getHeaders()).thenReturn(headers);
     lenient().when(execution.execute(any(HttpRequest.class), any(byte[].class))).thenReturn(response);
@@ -63,7 +63,7 @@ class TraceIdPropagationInterceptorTest {
 
     interceptor.intercept(request, new byte[0], execution);
 
-    assertThat(headers.get(TRACE_ID_HEADER)).isNotNull().containsExactly(expectedTraceId);
+    assertThat(headers.get(CONFIGURED_TRACE_HEADER)).isNotNull().containsExactly(expectedTraceId);
   }
 
   @ParameterizedTest
@@ -77,7 +77,7 @@ class TraceIdPropagationInterceptorTest {
 
     interceptor.intercept(request, new byte[0], execution);
 
-    assertThat(headers.get(TRACE_ID_HEADER)).isNull();
+    assertThat(headers.get(CONFIGURED_TRACE_HEADER)).isNull();
   }
 
   @Test
@@ -94,13 +94,13 @@ class TraceIdPropagationInterceptorTest {
 
   @Test
   void intercept_shouldOverwriteExistingHeader_whenTraceIdExists() throws IOException {
-    headers.set(TRACE_ID_HEADER, "old-trace-id");
+    headers.set(CONFIGURED_TRACE_HEADER, "old-trace-id");
     String newTraceId = "new-trace-id-67890";
     MDC.put(TRACE_ID, newTraceId);
     byte[] body = new byte[0];
 
     interceptor.intercept(request, body, execution);
 
-    assertThat(headers.get(TRACE_ID_HEADER)).containsExactly(newTraceId);
+    assertThat(headers.get(CONFIGURED_TRACE_HEADER)).containsExactly(newTraceId);
   }
 }
