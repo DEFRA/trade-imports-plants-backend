@@ -27,7 +27,7 @@ public class NotificationExpiryStampingLog {
     public void logExpiryStamping() {
         String environmentLabel = "environment";
         String environment = ttlConfig.environment();
-        var environmentOnly = NamedValuesText.of(environmentLabel, environment);
+        var environmentText = NamedValuesText.of(environmentLabel, environment);
         Optional<Integer> daysToStamp = ttlConfig.daysToStamp();
         if (daysToStamp.isPresent()) {
             LogFields.withTenantMessage(
@@ -35,10 +35,10 @@ public class NotificationExpiryStampingLog {
                     NamedValuesText.of("days", daysToStamp.get(), environmentLabel, environment))
                 .log("Notification expiry stamping is on");
         } else if (ttlConfig.isProd()) {
-            LogFields.withTenantMessage(log.atInfo(), environmentOnly)
+            LogFields.withTenantMessage(log.atInfo(), environmentText)
                 .log("Notification expiry stamping is off, environment is prod");
         } else {
-            LogFields.withTenantMessage(log.atInfo(), environmentOnly)
+            LogFields.withTenantMessage(log.atInfo(), environmentText)
                 .log("Notification expiry stamping is off, no days set");
         }
     }
