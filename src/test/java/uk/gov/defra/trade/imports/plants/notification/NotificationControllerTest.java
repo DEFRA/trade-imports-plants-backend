@@ -1,6 +1,5 @@
 package uk.gov.defra.trade.imports.plants.notification;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -13,9 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
@@ -310,41 +307,44 @@ class NotificationControllerTest {
 
     @ParameterizedTest
     @MethodSource("traderWriteRoutesCarryingAnActor")
-    void traderWriteRoutes_shouldLogTheActorsIdAsUserId(
-        MockHttpServletRequestBuilder request, String message) {
+    void traderWriteRoutes_shouldLogTheirFieldsWithTheActorsIdAsUserId(
+        MockHttpServletRequestBuilder request, String message, Map<String, Object> expectedFields) {
         List<ILoggingEvent> lines = loggedBy(NotificationController.class, () ->
             mockMvc.perform(request.header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
                 .andExpect(status().isOk()));
 
-        ILoggingEvent line = assertOneLine(lines, Level.INFO, message);
-        assertThat(keyValues(line)).containsEntry("user.id", "user-1");
+        assertOneLineWithFields(lines, Level.INFO, message, expectedFields);
     }
 
     static Stream<Arguments> traderWriteRoutesCarryingAnActor() {
         String actor = "{\"id\":\"user-1\"}";
         String saveBody = "{\"notification\":{},\"actor\":" + actor + "}";
         String replaceBody = "{" + REPLACE_NOTIFICATION_FIELD + ",\"actor\":" + actor + "}";
+        Map<String, Object> referenceAndUser = Map.of("event.reference", REFERENCE, "user.id", "user-1");
         return Stream.of(
             Arguments.of(post("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(saveBody), "Notification save requested"),
-            Arguments.of(replaceRequest(replaceBody), "Notification replace requested"),
+                .content(saveBody), "Notification save requested", Map.of("user.id", "user-1")),
+            Arguments.of(replaceRequest(replaceBody), "Notification replace requested", referenceAndUser),
             Arguments.of(post("/notifications/{referenceNumber}/copy", REFERENCE)
                 .param("concurrencyToken", "1")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(actor), "Notification copy requested"),
+                .content(actor), "Notification copy requested", Map.of(
+                    "event.reference", REFERENCE,
+                    "tenant.message", "expectedConcurrencyToken 1",
+                    "user.id", "user-1")),
             Arguments.of(post("/notifications/{referenceNumber}/submit", REFERENCE)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(actor), "Notification submit requested"),
+                .content(actor), "Notification submit requested", referenceAndUser),
             Arguments.of(post("/notifications/{referenceNumber}/amend", REFERENCE)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(actor), "Notification amend requested"),
+                .content(actor), "Notification amend requested", referenceAndUser),
             Arguments.of(post("/notifications/{referenceNumber}/cancel-amend", REFERENCE)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(actor), "Notification amendment cancel requested"),
+                .content(actor), "Notification amendment cancel requested", referenceAndUser),
             Arguments.of(post("/notifications/{referenceNumber}/soft-delete", REFERENCE)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(actor), "Notification soft delete requested")
+                .content(actor), "Notification soft delete requested", referenceAndUser)
         );
     }
 
