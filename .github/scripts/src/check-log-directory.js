@@ -29,7 +29,7 @@ const logFilesIn = (directory) =>
 /**
  * Checks every `.log` file in a directory with CDP's log pipeline.
  *
- * @param {string} directory - the directory the tests wrote their log lines to
+ * @param {string} directory - the directory holding the .log files to check
  * @returns {{ exitCode: number, messages: string[] }} 1 and the problems when
  *   the directory is missing, holds no line to check or holds a line CDP would
  *   not keep whole; otherwise 0 and a summary
