@@ -193,6 +193,52 @@ class EcsEventEncoderTest {
   }
 
   @Test
+  void encode_shouldNotWriteAnErrorKeyValuePair_andWarnNamingTheKey_whenTheLineCarriesAThrowable()
+      throws IOException {
+    ILoggingEvent event =
+        logged(
+            () ->
+                LOG.atWarn()
+                    .addKeyValue("error.type", "from the pair")
+                    .setCause(new IllegalStateException("from the throwable"))
+                    .log("External call failed"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.path("error.type").asText()).isEqualTo("java.lang.IllegalStateException");
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(
+            status ->
+                status
+                    .getMessage()
+                    .contains(
+                        "Field error.type is not written: the line's throwable writes the error fields"));
+  }
+
+  @Test
+  void encode_shouldKeepTheFirstValue_andWarnNamingTheKey_whenANestedKeyIsGivenTwice()
+      throws IOException {
+    ILoggingEvent event =
+        logged(
+            () ->
+                LOG.atInfo()
+                    .addKeyValue("event.action", "first")
+                    .addKeyValue("event.action", "second")
+                    .log("Action given twice"));
+
+    JsonNode line = encode(event);
+
+    assertThat(line.path("event").path("action").asText()).isEqualTo("first");
+    assertThat(line.toString()).doesNotContain("second");
+    assertThat(encoder.getContext().getStatusManager().getCopyOfStatusList())
+        .anyMatch(
+            status ->
+                status
+                    .getMessage()
+                    .contains("Field event.action is not written: the line already holds it"));
+  }
+
+  @Test
   void encode_shouldKeepTheValue_whenAFieldInsideItIsGivenAfterIt() throws IOException {
     ILoggingEvent event =
         logged(

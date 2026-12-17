@@ -101,7 +101,9 @@ public class EcsEventEncoder extends EcsEncoder {
       if (isNested(pair.key)) {
         nestCallerField(pair.key, pair.value, nested);
       } else if (pair.key.startsWith("error.")) {
-        if (!throwableWritesTheErrorFields) {
+        if (throwableWritesTheErrorFields) {
+          addFieldNotWrittenWarning(pair.key, "the line's throwable writes the error fields");
+        } else {
           appendField(pair.key, pair.value, builder);
         }
       } else {
@@ -141,6 +143,10 @@ public class EcsEventEncoder extends EcsEncoder {
     String last = segments[segments.length - 1];
     if (level.get(last) instanceof Map) {
       addFieldNotWrittenWarning(key, "it holds an object");
+      return;
+    }
+    if (level.containsKey(last)) {
+      addFieldNotWrittenWarning(key, "the line already holds it");
       return;
     }
     level.put(last, value == null ? NullValue.INSTANCE : value);
