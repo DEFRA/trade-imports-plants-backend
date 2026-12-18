@@ -1,10 +1,8 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.MongoClusterEvents.connected;
 import static uk.gov.defra.trade.imports.plants.testsupport.MongoClusterEvents.failing;
@@ -168,12 +166,11 @@ class MongoAvailabilityTest {
             });
 
     assertThat(availability.state()).isEqualTo(Availability.UNAVAILABLE);
-    ILoggingEvent line =
-        assertOneLine(lines, Level.WARN, "MongoDB is unavailable, no server accepts writes");
-    assertThat(keyValues(line))
-        .containsOnly(
-            Map.entry("tenant.message", "connectedServers mongo-1:27017,mongo-2:27017"));
-    assertThat(line.getThrowableProxy()).isNull();
+    assertOneLineWithFields(
+        lines,
+        Level.WARN,
+        "MongoDB is unavailable, no server accepts writes",
+        Map.of("tenant.message", "connectedServers mongo-1:27017,mongo-2:27017"));
   }
 
   @Test
