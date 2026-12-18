@@ -1,9 +1,7 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_FIND;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.MONGODB_INSERT;
@@ -53,13 +51,15 @@ class ExternalCallRecorderTest {
             ExternalCallRecorder.class,
             () -> recorder.recordSuccess(MONGODB_INSERT, Duration.ofMillis(2)));
 
-    ILoggingEvent line =
-        assertOneLine(lines, Level.INFO, "External call succeeded");
-    assertThat(keyValues(line))
-        .containsEntry("event.category", "external-call")
-        .containsEntry("event.action", "mongodb/insert")
-        .containsEntry("event.outcome", "success")
-        .containsEntry("event.duration", 2_000_000L);
+    assertOneLineWithFields(
+        lines,
+        Level.INFO,
+        "External call succeeded",
+        Map.of(
+            "event.category", "external-call",
+            "event.action", "mongodb/insert",
+            "event.outcome", "success",
+            "event.duration", 2_000_000L));
   }
 
   @Test
