@@ -7,7 +7,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedB
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.mongodb;
-import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.timedFailureLineFields;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallLines.timedFailureLineFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;

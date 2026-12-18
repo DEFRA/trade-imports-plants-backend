@@ -10,7 +10,7 @@ import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.M
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
-import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.timedFailureLineFields;
+import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallLines.timedFailureLineFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.totalDurationMillis;
 
 import ch.qos.logback.classic.Level;
@@ -91,11 +91,6 @@ class ExternalCallRecorderTest {
         lines,
         Level.WARN,
         "External call failed",
-        Map.of(
-            "event.category", "external-call",
-            "event.action", "mongodb/find",
-            "event.outcome", "failure",
-            "event.duration", 4_000_000L,
-            "error.type", "java.lang.IllegalStateException"));
+        timedFailureLineFields("mongodb/find", Duration.ofMillis(4), new IllegalStateException()));
   }
 }
