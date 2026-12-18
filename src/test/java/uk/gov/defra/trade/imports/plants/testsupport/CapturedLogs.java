@@ -101,6 +101,13 @@ public final class CapturedLogs {
     return event;
   }
 
+  public static List<ILoggingEvent> eventsWithMessage(
+      List<ILoggingEvent> events, String formattedMessage) {
+    return events.stream()
+        .filter(event -> event.getFormattedMessage().equals(formattedMessage))
+        .toList();
+  }
+
   public record LoggedLine(String message, String reference, String tenantMessage) {}
 
   public static List<LoggedLine> loggedLinesOf(List<ILoggingEvent> events) {
