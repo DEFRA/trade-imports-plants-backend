@@ -213,9 +213,16 @@ class NotificationServiceTest {
             () -> saveWhoseThreeAttemptsCollide(new DuplicateKeyException("last collision")));
 
         assertThat(lines).containsExactly(
-            new LoggedLine("Reference number collided on persistence", attemptedReferences.get(0), "attempt 1/3"),
-            new LoggedLine("Reference number collided on persistence", attemptedReferences.get(1), "attempt 2/3"),
-            new LoggedLine("Reference number collided on persistence", attemptedReferences.get(2), "attempt 3/3"));
+            collision(attemptedReferences.get(0), "attempt 1/3"),
+            collision(attemptedReferences.get(1), "attempt 2/3"),
+            collision(attemptedReferences.get(2), "attempt 3/3"));
+    }
+
+    private static LoggedLine collision(String referenceNumber, String attempt) {
+        return new LoggedLine(
+            Level.WARN,
+            "Reference number collided on persistence",
+            Map.of("event.reference", referenceNumber, "tenant.message", attempt));
     }
 
     @Test
@@ -502,6 +509,21 @@ class NotificationServiceTest {
         return loggedLinesOf(loggedBy(NotificationService.class, action));
     }
 
+    private static LoggedLine referenceLine(String referenceNumber, String message) {
+        return new LoggedLine(Level.INFO, message, Map.of("event.reference", referenceNumber));
+    }
+
+    private static LoggedLine statusChanged(String fromAndToStatus) {
+        return new LoggedLine(
+            Level.INFO,
+            "Notification status changed",
+            Map.of("event.reference", REFERENCE, "tenant.message", fromAndToStatus));
+    }
+
+    private static LoggedLine tenantMessageLine(String message, String tenantMessage) {
+        return new LoggedLine(Level.INFO, message, Map.of("tenant.message", tenantMessage));
+    }
+
     @Test
     void softDeleteNotification_shouldLogTheReferenceAndNothingChanged_whenAlreadyDeleted() {
         repositoryHolds(stored(NotificationStatus.DELETED));
@@ -509,7 +531,7 @@ class NotificationServiceTest {
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
 
         assertThat(lines).containsExactly(
-            new LoggedLine("Notification is already DELETED, nothing changed", "26-ABC123", null));
+            referenceLine(REFERENCE, "Notification is already DELETED, nothing changed"));
     }
 
     @Test
@@ -519,8 +541,7 @@ class NotificationServiceTest {
 
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(lines).containsExactly(
-            new LoggedLine("Notification status changed", "26-ABC123", "fromStatus DRAFT, toStatus DELETED"));
+        assertThat(lines).containsExactly(statusChanged("fromStatus DRAFT, toStatus DELETED"));
     }
 
     @Test
@@ -530,8 +551,7 @@ class NotificationServiceTest {
 
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(lines).containsExactly(
-            new LoggedLine("Notification status changed", "26-ABC123", "fromStatus AMEND, toStatus SUBMITTED"));
+        assertThat(lines).containsExactly(statusChanged("fromStatus AMEND, toStatus SUBMITTED"));
     }
 
     @Test
@@ -543,8 +563,7 @@ class NotificationServiceTest {
 
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.amendNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(lines).containsExactly(
-            new LoggedLine("Notification status changed", "26-ABC123", "fromStatus SUBMITTED, toStatus AMEND"));
+        assertThat(lines).containsExactly(statusChanged("fromStatus SUBMITTED, toStatus AMEND"));
     }
 
     @Test
@@ -553,8 +572,7 @@ class NotificationServiceTest {
 
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.cancelAmendNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(lines).containsExactly(
-            new LoggedLine("Notification status changed", "26-ABC123", "fromStatus AMEND, toStatus SUBMITTED"));
+        assertThat(lines).containsExactly(statusChanged("fromStatus AMEND, toStatus SUBMITTED"));
     }
 
     @Test
@@ -566,7 +584,7 @@ class NotificationServiceTest {
             () -> created.add(notificationService.saveNotification(NotificationDto.builder().build(), ORGANISATION_ID)));
 
         assertThat(lines).containsExactly(
-            new LoggedLine("NotificationAggregate saved", created.getFirst().getReferenceNumber(), null));
+            referenceLine(created.getFirst().getReferenceNumber(), "NotificationAggregate saved"));
     }
 
     @Test
@@ -577,7 +595,7 @@ class NotificationServiceTest {
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.replace(REFERENCE,
             NotificationDto.builder().concurrencyToken(2L).build(), ORGANISATION_ID));
 
-        assertThat(lines).containsExactly(new LoggedLine("Updating notification", "26-ABC123", null));
+        assertThat(lines).containsExactly(referenceLine(REFERENCE, "Updating notification"));
     }
 
     private void onlyReferenceExistsAmong(List<String> requestedReferences) {
@@ -629,7 +647,7 @@ class NotificationServiceTest {
             () -> notificationService.deleteByReferenceNumbers(List.of(REFERENCE), AUDIT_CONTEXT));
 
         assertThat(lines).containsExactly(
-            new LoggedLine("Deleting notifications", null, "notificationCount 1, referenceNumbers 26-ABC123"));
+            tenantMessageLine("Deleting notifications", "notificationCount 1, referenceNumbers 26-ABC123"));
     }
 
     @Test
@@ -711,7 +729,7 @@ class NotificationServiceTest {
 
         List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.deleteAll(AUDIT_CONTEXT));
 
-        assertThat(lines).containsExactly(new LoggedLine("Deleting all notifications", null, "notificationCount 7"));
+        assertThat(lines).containsExactly(tenantMessageLine("Deleting all notifications", "notificationCount 7"));
     }
 
     @Test

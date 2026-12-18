@@ -6,8 +6,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -82,9 +84,9 @@ class NotificationExpiryIndexTest {
           assertThat(CapturedLogs.loggedLinesOf(events))
               .containsExactly(
                   new LoggedLine(
+                      Level.INFO,
                       "Expiry TTL index is in place",
-                      null,
-                      "indexName notification_expire_at_ttl"));
+                      Map.of("tenant.message", "indexName notification_expire_at_ttl")));
         });
   }
 }
