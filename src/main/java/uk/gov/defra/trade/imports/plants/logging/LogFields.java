@@ -3,8 +3,8 @@ package uk.gov.defra.trade.imports.plants.logging;
 import org.slf4j.spi.LoggingEventBuilder;
 
 /**
- * The keys of the key-value pairs a log line carries its context in, and helpers that add a
- * value to a line unless it is null.
+ * The ECS field names a log line carries, as key-value pairs or MDC entries, and helpers that
+ * add a value to a line unless it is null.
  */
 public final class LogFields {
 
