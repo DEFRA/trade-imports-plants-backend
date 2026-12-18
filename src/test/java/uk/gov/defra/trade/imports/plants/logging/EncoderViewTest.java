@@ -91,11 +91,6 @@ class EncoderViewTest {
     assertThat(view.standIn()).containsSame(standIn);
   }
 
-  @Test
-  void nestedMdc_shouldHoldTheEntriesTheEncoderNests() {
-    assertThat(event.nestedMdc()).isEqualTo(NESTED_MDC);
-  }
-
   private static LoggingEvent eventWith(Throwable throwable) {
     Logger logger = new LoggerContext().getLogger("some.logger");
     return new LoggingEvent(

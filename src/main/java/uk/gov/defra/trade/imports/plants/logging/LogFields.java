@@ -3,8 +3,8 @@ package uk.gov.defra.trade.imports.plants.logging;
 import org.slf4j.spi.LoggingEventBuilder;
 
 /**
- * The ECS field names a log line carries, as key-value pairs or MDC entries, the names its tenant
- * message gives shared values, and helpers that add a value to a line unless it is null.
+ * The ECS field names a log line carries, as key-value pairs or MDC entries, and helpers that
+ * add a value to a line unless it is null.
  */
 public final class LogFields {
 
@@ -23,7 +23,6 @@ public final class LogFields {
   public static final String HTTP_RESPONSE_STATUS_CODE = "http.response.status_code";
   public static final String ERROR_TYPE = "error.type";
   public static final String ERROR_MESSAGE = "error.message";
-  public static final String NOTIFICATION_COUNT = "notificationCount";
 
   private LogFields() {}
 

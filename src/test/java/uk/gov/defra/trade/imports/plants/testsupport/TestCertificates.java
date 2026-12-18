@@ -6,7 +6,7 @@ import uk.gov.defra.trade.imports.plants.configuration.tls.CertificateLoader;
 
 public final class TestCertificates {
 
-  public static final String VALID_CERT_PEM = """
+  private static final String VALID_CERT_PEM = """
       -----BEGIN CERTIFICATE-----
       MIIDXTCCAkWgAwIBAgIJAKL0UG+mRKKzMA0GCSqGSIb3DQEBCwUAMEUxCzAJBgNV
       BAYTAkdCMRMwEQYDVQQIDApTb21lLVN0YXRlMSEwHwYDVQQKDBhJbnRlcm5ldCBX
