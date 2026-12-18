@@ -7,16 +7,15 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedB
 
 import java.util.Map;
 import java.util.function.UnaryOperator;
+
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.spi.LoggingEventBuilder;
 
+@Slf4j
 class LogFieldsTest {
 
-  private static final Logger LOG = LoggerFactory.getLogger(LogFieldsTest.class);
-
-  @Test
+    @Test
   void withReference_shouldAddNoKey_whenTheReferenceNumberIsNull() {
     assertThat(keyValuesOfALine(line -> LogFields.withReference(line, null))).isEmpty();
   }
@@ -38,8 +37,19 @@ class LogFieldsTest {
         .containsExactly(entry("tenant.message", "attempt 1"));
   }
 
+  @Test
+  void withReason_shouldAddNoKey_whenTheReasonIsNull() {
+    assertThat(keyValuesOfALine(line -> LogFields.withReason(line, null))).isEmpty();
+  }
+
+  @Test
+  void withReason_shouldAddTheReasonAsEventReason() {
+    assertThat(keyValuesOfALine(line -> LogFields.withReason(line, "notification-not-found")))
+        .containsExactly(entry("event.reason", "notification-not-found"));
+  }
+
   private static Map<String, Object> keyValuesOfALine(UnaryOperator<LoggingEventBuilder> fields) {
     return keyValues(
-        loggedBy(LogFieldsTest.class, () -> fields.apply(LOG.atInfo()).log("A line")).getFirst());
+        loggedBy(LogFieldsTest.class, () -> fields.apply(log.atInfo()).log("A line")).getFirst());
   }
 }

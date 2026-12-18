@@ -109,7 +109,7 @@ public class EcsEventEncoder extends EcsEncoder {
           appendField(pair.key, pair.value, builder);
         }
       } else if (pair.key.startsWith("error.")) {
-        addFieldNotWrittenWarning(pair.key, "CDP keeps no such error field");
+        addFieldNotWrittenWarning(pair.key, "the encoder writes no other error key");
       } else {
         addFieldNotWrittenWarning(pair.key, "its key has no prefix CDP keeps");
       }

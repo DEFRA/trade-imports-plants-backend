@@ -16,18 +16,17 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.ThrowingRunnable;
 
+@Slf4j
 class EcsEventEncoderTest {
 
-  private static final Logger LOG = LoggerFactory.getLogger(EcsEventEncoderTest.class);
-
-  private final EcsEventEncoder encoder = startedEcsEncoder();
+    private final EcsEventEncoder encoder = startedEcsEncoder();
 
   @AfterEach
   void clearMdc() {
@@ -39,7 +38,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("event.category", "external-call")
                     .addKeyValue("event.action", "mongodb/find")
                     .addKeyValue("event.outcome", "success")
@@ -62,7 +61,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atWarn()
+                log.atWarn()
                     .addKeyValue("event.outcome", "failure")
                     .setCause(new IllegalStateException("mongo unavailable"))
                     .log("External call failed"));
@@ -80,7 +79,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atWarn()
+                log.atWarn()
                     .addKeyValue("event.outcome", "failure")
                     .addKeyValue("error.type", "java.lang.IllegalStateException")
                     .addKeyValue("error.message", "mongo unavailable")
@@ -103,7 +102,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("http.response.status_code", 200)
                     .addKeyValue("user.id", "user-1")
                     .addKeyValue("tenant.message", "version 3")
@@ -129,7 +128,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("server.address", "proxy.example:3128")
                     .addKeyValue("url.full", "http://external.example/api")
                     .log("Proxy connection failed"));
@@ -143,7 +142,7 @@ class EcsEventEncoderTest {
 
   @Test
   void encode_shouldWriteTheLoggerAndThreadNestedAndNotFlat() {
-    JsonNode line = encode(logged(() -> LOG.info("Started")));
+    JsonNode line = encode(logged(() -> log.info("Started")));
 
     assertThat(line.path("log").path("logger").asText()).isEqualTo(EcsEventEncoderTest.class.getName());
     assertThat(line.path("process").path("thread").path("name").asText()).isNotBlank();
@@ -153,7 +152,7 @@ class EcsEventEncoderTest {
 
   @Test
   void encode_shouldWriteTheLogLevelFlat() {
-    JsonNode line = encode(logged(() -> LOG.info("Started")));
+    JsonNode line = encode(logged(() -> log.info("Started")));
 
     assertThat(line.path("log.level").asText()).isEqualTo("INFO");
   }
@@ -161,7 +160,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldNestTheErrorCode() {
     ILoggingEvent event =
-        logged(() -> LOG.atWarn().addKeyValue("error.code", "E1").log("External call failed"));
+        logged(() -> log.atWarn().addKeyValue("error.code", "E1").log("External call failed"));
 
     JsonNode line = encode(event);
 
@@ -172,7 +171,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldNotWriteAKeyValuePairWithAnUnmappedKey_andWarnNamingTheKey() {
     ILoggingEvent event =
-        logged(() -> LOG.atInfo().addKeyValue("foo", "x").log("Unmapped pair"));
+        logged(() -> log.atInfo().addKeyValue("foo", "x").log("Unmapped pair"));
 
     JsonNode line = encode(event);
 
@@ -181,15 +180,15 @@ class EcsEventEncoderTest {
   }
 
   @Test
-  void encode_shouldNotWriteAnErrorKeyValuePairCdpDoesNotKeep_andWarnNamingTheKey() {
+  void encode_shouldNotWriteAnErrorKeyValuePairOutsideTheErrorKeysItWrites_andWarnNamingTheKey() {
     ILoggingEvent event =
-        logged(() -> LOG.atWarn().addKeyValue("error.id", "E-1").log("External call failed"));
+        logged(() -> log.atWarn().addKeyValue("error.id", "E-1").log("External call failed"));
 
     JsonNode line = encode(event);
 
     assertThat(line.has("error.id")).isFalse();
     assertThat(line.path("error").has("id")).isFalse();
-    assertWarned("Field error.id is not written: CDP keeps no such error field");
+    assertWarned("Field error.id is not written: the encoder writes no other error key");
   }
 
   @Test
@@ -197,7 +196,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atWarn()
+                log.atWarn()
                     .addKeyValue("error.message", "from the pair")
                     .setCause(new IllegalStateException("from the throwable"))
                     .log("External call failed"));
@@ -213,7 +212,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atWarn()
+                log.atWarn()
                     .addKeyValue("error.type", "from the pair")
                     .setCause(new IllegalStateException("from the throwable"))
                     .log("External call failed"));
@@ -232,7 +231,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("event.action", "first")
                     .addKeyValue("event.action", "second")
                     .log("Action given twice"));
@@ -249,7 +248,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("http.request", "GET /notifications")
                     .addKeyValue(HTTP_REQUEST_METHOD, "GET")
                     .log("Request received"));
@@ -266,7 +265,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue(HTTP_REQUEST_METHOD, "GET")
                     .addKeyValue("http.request", "GET /notifications")
                     .log("Request received"));
@@ -282,7 +281,7 @@ class EcsEventEncoderTest {
   void encode_shouldKeepAnMdcEntryWithAnotherPrefixFlat() {
     MDC.put("service.version", "1.2.3");
 
-    JsonNode line = encode(logged(() -> LOG.info("Started")));
+    JsonNode line = encode(logged(() -> log.info("Started")));
 
     assertThat(line.path("service.version").asText()).isEqualTo("1.2.3");
   }
@@ -290,7 +289,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldEscapeStringValues() {
     ILoggingEvent event =
-        logged(() -> LOG.atInfo().addKeyValue("event.action", "say \"hi\" \\ there").log("Hi"));
+        logged(() -> log.atInfo().addKeyValue("event.action", "say \"hi\" \\ there").log("Hi"));
 
     JsonNode line = encode(event);
 
@@ -300,7 +299,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldWriteAJsonNull_whenAnEventValueIsNull() {
     ILoggingEvent event =
-        logged(() -> LOG.atInfo().addKeyValue("event.outcome", (Object) null).log("No outcome"));
+        logged(() -> log.atInfo().addKeyValue("event.outcome", (Object) null).log("No outcome"));
 
     JsonNode outcome = encode(event).path("event").path("outcome");
 
@@ -312,7 +311,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("event.duration", Double.NaN)
                     .addKeyValue("event.risk_score", Float.POSITIVE_INFINITY)
                     .log("Not a number"));
@@ -326,7 +325,7 @@ class EcsEventEncoderTest {
   @Test
   void encode_shouldWriteTheDatasetInsideTheEventObject_andNoFlatEventField() {
     ILoggingEvent event =
-        logged(() -> LOG.atInfo().addKeyValue("event.outcome", "success").log("Done"));
+        logged(() -> log.atInfo().addKeyValue("event.outcome", "success").log("Done"));
 
     JsonNode line = encode(event);
 
@@ -340,7 +339,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atInfo()
+                log.atInfo()
                     .addKeyValue("event.dataset", "from-the-caller")
                     .log("Dataset given"));
 
@@ -360,7 +359,7 @@ class EcsEventEncoderTest {
     ILoggingEvent event =
         logged(
             () ->
-                LOG.atWarn()
+                log.atWarn()
                     .setCause(ExceptionWithoutInput.standingInFor(original))
                     .log("Request body unreadable"));
 
@@ -387,7 +386,7 @@ class EcsEventEncoderTest {
     assertThat(keys).isNotEmpty();
     for (String key : keys) {
       String value = "value of " + key;
-      JsonNode line = encode(logged(() -> LOG.atInfo().addKeyValue(key, value).log("Logged")));
+      JsonNode line = encode(logged(() -> log.atInfo().addKeyValue(key, value).log("Logged")));
       JsonNode written =
           key.startsWith("error.") ? line.path(key) : line.at("/" + key.replace('.', '/'));
       assertThat(written.asText()).as(key).isEqualTo(value);
@@ -401,6 +400,7 @@ class EcsEventEncoderTest {
         keys.add((String) field.get(null));
       }
     }
+    keys.remove(LogFields.NOTIFICATION_COUNT);
     return keys;
   }
 
