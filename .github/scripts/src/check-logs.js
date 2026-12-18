@@ -85,7 +85,8 @@ const reportedProblemsOf = (processLine, { source, number, text }) =>
  * @param {{ serviceName: string, serviceVersion: string }} service
  * @returns {{ checked: number, problems: string[] }} how many lines were
  *   checked, and one entry for each reason CDP would not keep a line whole:
- *   the line's source and number, its message and the reason
+ *   the line's source and number, its message (or the whole line when it has
+ *   no message) and the reason
  */
 export const checkLogs = (files, service) => {
   const processLine = createPipeline(service)
