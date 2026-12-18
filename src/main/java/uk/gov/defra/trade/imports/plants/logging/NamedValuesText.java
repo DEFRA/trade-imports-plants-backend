@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Writes the values a log line decided on, which no mapped field holds, as one text: {@code name
- * value, name value}.
+ * Joins name-value pairs into one text, {@code name value, name value}, leaving out pairs with no
+ * value.
  */
 public final class NamedValuesText {
 
