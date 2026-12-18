@@ -176,7 +176,7 @@ class EcsEventEncoderTest {
     JsonNode line = encode(event);
 
     assertThat(line.has("foo")).isFalse();
-    assertWarned("Field foo is not written");
+    assertWarned("Field foo is not written: the encoder nests no other prefix");
   }
 
   @Test
