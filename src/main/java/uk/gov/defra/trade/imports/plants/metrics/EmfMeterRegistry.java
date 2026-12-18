@@ -35,7 +35,7 @@ import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
  * {@code bytes} publishes as Bytes and one with any other base unit as None. With no base unit, a
  * distribution summary publishes as Count and a gauge as None. Long task timers, function
  * counters, function timers and time gauges are not published. A meter that fails to publish is
- * logged with its name and tags, and the rest are still published.
+ * logged with its name, and the rest are still published.
  */
 @Slf4j
 public class EmfMeterRegistry extends StepMeterRegistry {
