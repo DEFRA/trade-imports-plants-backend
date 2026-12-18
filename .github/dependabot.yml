@@ -66,10 +66,6 @@ updates:
       time: '10:30'
       timezone: 'Europe/London'
 
-    allow:
-      # Include direct pom.xml updates
-      - dependency-type: direct
-
   # Update GitHub Actions
   - package-ecosystem: github-actions
     directory: /
