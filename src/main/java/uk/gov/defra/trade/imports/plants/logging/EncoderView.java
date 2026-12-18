@@ -11,7 +11,7 @@ import java.util.Optional;
 import org.slf4j.Marker;
 import org.slf4j.event.KeyValuePair;
 
-record EventWithOnlyFlatFields(
+record EncoderView(
     ILoggingEvent original, Map<String, String> nestedMdc, Map<String, String> flatMdc)
     implements ILoggingEvent {
 

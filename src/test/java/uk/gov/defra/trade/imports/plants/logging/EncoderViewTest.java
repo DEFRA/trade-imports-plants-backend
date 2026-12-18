@@ -13,12 +13,13 @@ import org.slf4j.Marker;
 import org.slf4j.MarkerFactory;
 import org.slf4j.event.KeyValuePair;
 
-class EventWithOnlyFlatFieldsTest {
+class EncoderViewTest {
 
-  private static final Map<String, String> FLAT_MDC = Map.of(LogFields.TRACE_ID, "t-1");
+  private static final Map<String, String> NESTED_MDC = Map.of(LogFields.TRACE_ID, "t-1");
+  private static final Map<String, String> FLAT_MDC = Map.of("cloud.region", "eu-west-2");
 
   private LoggingEvent original;
-  private EventWithOnlyFlatFields event;
+  private EncoderView event;
 
   @BeforeEach
   void setUp() {
@@ -26,7 +27,7 @@ class EventWithOnlyFlatFieldsTest {
     original.addMarker(MarkerFactory.getMarker("AUDIT"));
     original.setTimeStamp(1_700_000_000_123L);
     original.setSequenceNumber(7L);
-    event = new EventWithOnlyFlatFields(original, Map.of(), FLAT_MDC);
+    event = new EncoderView(original, NESTED_MDC, FLAT_MDC);
   }
 
   @Test
@@ -69,12 +70,30 @@ class EventWithOnlyFlatFieldsTest {
   }
 
   @Test
-  void getThrowableProxy_shouldComeFromTheOriginalEvent() {
+  void getThrowableProxy_shouldBeTheOriginalsThrowable_whenItIsNotAStandIn() {
     LoggingEvent failing = eventWith(new IllegalStateException("boom"));
 
-    EventWithOnlyFlatFields wrapper = new EventWithOnlyFlatFields(failing, Map.of(), FLAT_MDC);
+    EncoderView view = new EncoderView(failing, NESTED_MDC, FLAT_MDC);
 
-    assertThat(wrapper.getThrowableProxy().getMessage()).isEqualTo("boom");
+    assertThat(view.getThrowableProxy().getMessage()).isEqualTo("boom");
+    assertThat(view.standIn()).isEmpty();
+  }
+
+  @Test
+  void getThrowableProxy_shouldBeNullAndTheStandInHeldApart_whenTheThrowableIsAStandIn() {
+    ExceptionWithoutInput standIn =
+        ExceptionWithoutInput.standingInFor(new IllegalArgumentException("secret input"));
+    LoggingEvent failing = eventWith(standIn);
+
+    EncoderView view = new EncoderView(failing, NESTED_MDC, FLAT_MDC);
+
+    assertThat(view.getThrowableProxy()).isNull();
+    assertThat(view.standIn()).containsSame(standIn);
+  }
+
+  @Test
+  void nestedMdc_shouldHoldTheEntriesTheEncoderNests() {
+    assertThat(event.nestedMdc()).isEqualTo(NESTED_MDC);
   }
 
   private static LoggingEvent eventWith(Throwable throwable) {

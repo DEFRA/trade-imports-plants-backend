@@ -61,12 +61,12 @@ public class EcsEventEncoder extends EcsEncoder {
   @Override
   public byte[] encode(ILoggingEvent event) {
     MdcEntries mdc = MdcEntries.splitting(event.getMDCPropertyMap());
-    return super.encode(new EventWithOnlyFlatFields(event, mdc.nested(), mdc.flat()));
+    return super.encode(new EncoderView(event, mdc.nested(), mdc.flat()));
   }
 
   @Override
   protected void addCustomFields(ILoggingEvent encoded, StringBuilder builder) {
-    EventWithOnlyFlatFields view = (EventWithOnlyFlatFields) encoded;
+    EncoderView view = (EncoderView) encoded;
     ILoggingEvent event = view.original();
     Map<String, Object> nested = new LinkedHashMap<>();
     nestDataset(nested);
