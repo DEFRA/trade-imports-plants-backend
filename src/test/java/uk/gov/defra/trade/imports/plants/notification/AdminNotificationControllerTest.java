@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.filter.AdminSecretFilterRefusal.assertOnlyRefusalLogged;
 import static uk.gov.defra.trade.imports.plants.testsupport.AdminRequests.deleteAllNotifications;
+import static uk.gov.defra.trade.imports.plants.testsupport.AdminRequests.deleteNotifications;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.TraceHeaderTestSupport.TRACE_ID_HEADER;
@@ -85,12 +86,8 @@ class AdminNotificationControllerTest {
 
     @Test
     void delete_shouldReturn204_whenEveryReferenceExists() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
+        mockMvc.perform(deleteNotifications(TRACE_ID_HEADER, objectMapper.writeValueAsString(List.of(REFERENCE)))
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isNoContent());
 
         verify(notificationService).deleteByReferenceNumbers(
@@ -100,12 +97,8 @@ class AdminNotificationControllerTest {
     @Test
     void delete_shouldLogTheNotificationCountAndTheUserWhoAsked() throws Exception {
         List<ILoggingEvent> lines = loggedBy(AdminNotificationController.class, () ->
-            mockMvc.perform(delete("/notifications")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                    .header(TRACE_ID_HEADER, "trace-1")
-                    .header(NotificationController.HEADER_USER_ID, "user-1")
-                    .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
+            mockMvc.perform(deleteNotifications(TRACE_ID_HEADER, objectMapper.writeValueAsString(List.of(REFERENCE)))
+                    .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
                 .andExpect(status().isNoContent()));
 
         assertOneLineWithFields(
@@ -119,12 +112,8 @@ class AdminNotificationControllerTest {
 
     @Test
     void delete_shouldReturn400_whenTheReferenceListIsNull() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content("null"))
+        mockMvc.perform(deleteNotifications(TRACE_ID_HEADER, "null")
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isBadRequest());
 
         verify(notificationService, never()).deleteByReferenceNumbers(anyList(), any());
@@ -132,12 +121,8 @@ class AdminNotificationControllerTest {
 
     @Test
     void delete_shouldReturn400_whenTheReferenceListIsEmpty() throws Exception {
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content("[]"))
+        mockMvc.perform(deleteNotifications(TRACE_ID_HEADER, "[]")
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isBadRequest());
 
         verify(notificationService, never()).deleteByReferenceNumbers(anyList(), any());
@@ -148,12 +133,8 @@ class AdminNotificationControllerTest {
         doThrow(new NotFoundException("Cannot find notifications with reference numbers: " + REFERENCE))
             .when(notificationService).deleteByReferenceNumbers(anyList(), any());
 
-        mockMvc.perform(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content(objectMapper.writeValueAsString(List.of(REFERENCE))))
+        mockMvc.perform(deleteNotifications(TRACE_ID_HEADER, objectMapper.writeValueAsString(List.of(REFERENCE)))
+                .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET))
             .andExpect(status().isNotFound());
     }
 
@@ -248,28 +229,16 @@ class AdminNotificationControllerTest {
 
     static Stream<Arguments> destructiveRoutes() {
         return Stream.of(
-            Arguments.of(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content("[\"" + REFERENCE + "\"]")),
-            Arguments.of(delete("/notifications/all")
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            Arguments.of(deleteNotifications(TRACE_ID_HEADER, "[\"" + REFERENCE + "\"]")),
+            Arguments.of(deleteAllNotifications(TRACE_ID_HEADER))
         );
     }
 
     static Stream<Arguments> adminRoutes() {
         return Stream.of(
             Arguments.of(get("/notifications/reference-numbers")),
-            Arguments.of(delete("/notifications")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1")
-                .content("[\"" + REFERENCE + "\"]")),
-            Arguments.of(delete("/notifications/all")
-                .header(TRACE_ID_HEADER, "trace-1")
-                .header(NotificationController.HEADER_USER_ID, "user-1"))
+            Arguments.of(deleteNotifications(TRACE_ID_HEADER, "[\"" + REFERENCE + "\"]")),
+            Arguments.of(deleteAllNotifications(TRACE_ID_HEADER))
         );
     }
 }
