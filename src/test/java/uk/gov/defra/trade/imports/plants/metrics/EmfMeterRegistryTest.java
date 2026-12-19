@@ -1,6 +1,7 @@
 package uk.gov.defra.trade.imports.plants.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.dimensionSetsOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.namespaceOf;
@@ -8,7 +9,6 @@ import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.unitOf;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.valuesOf;
 
 import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -23,10 +23,13 @@ import io.micrometer.core.instrument.binder.BaseUnits;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import software.amazon.cloudwatchlogs.emf.exception.InvalidDimensionException;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 class EmfMeterRegistryTest {
 
@@ -213,19 +216,18 @@ class EmfMeterRegistryTest {
   }
 
   @Test
-  void publish_shouldLogTheMeterWithItsTagsAndTheCause_whenItCannotBePublished() {
-    Counter.builder("bad.dimension").tag("action", " ").register(registry).increment();
+  void publish_shouldLogTheMeterNameAndTheCause_whenItCannotBePublished() {
+    Counter counter = Counter.builder("bad.dimension").tag("action", " ").register(registry);
+    counter.increment();
     clock.add(STEP);
 
-    List<ILoggingEvent> lines = loggedBy(EmfMeterRegistry.class, Level.WARN, registry::publish);
-
-    assertThat(lines).hasSize(1);
-    ILoggingEvent line = lines.getFirst();
-    assertThat(line.getLevel()).isEqualTo(Level.WARN);
-    assertThat(line.getFormattedMessage())
-        .startsWith("Could not publish meter ")
-        .contains("bad.dimension", "action");
-    assertThat(line.getThrowableProxy()).isNotNull();
+    assertOneLineWithFieldsAndCause(
+        loggedBy(EmfMeterRegistry.class, Level.WARN, registry::publish),
+        Level.WARN,
+        "Could not publish meter",
+        Map.of("tenant.message", NamedValuesText.of("meter", counter.getId().getName())),
+        InvalidDimensionException.class,
+        "Dimension value cannot be empty");
   }
 
   @Test

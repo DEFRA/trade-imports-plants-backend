@@ -20,11 +20,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import uk.gov.defra.trade.imports.plants.exceptions.ProblemDetailsFactory;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
 
 /**
- * Trader-facing notification routes require {@code Trade-Imports-Organisation-Id}.
- * The routes {@link AdminNotificationRoutes#isAdminNotificationRoute} names are excluded,
- * because an admin caller acts across organisations rather than within one.
+ * Requires {@code Trade-Imports-Organisation-Id} on every {@code /notifications} route except those
+ * {@link AdminNotificationRoutes#isAdminNotificationRoute} names, and answers 400 when it is missing
+ * or blank.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 2)
@@ -33,7 +34,6 @@ import uk.gov.defra.trade.imports.plants.exceptions.ProblemDetailsFactory;
 public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
 
     public static final String ORGANISATION_ID_HEADER = "Trade-Imports-Organisation-Id";
-    private static final String MDC_ORGANISATION_ID = "organisationId";
     private static final URI TYPE_BAD_REQUEST =
         URI.create("https://api.cdp.defra.cloud/problems/bad-request");
 
@@ -59,16 +59,18 @@ public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
         }
 
         try {
-            MDC.put(MDC_ORGANISATION_ID, organisationId);
+            MDC.put(LogFields.TENANT_ID, organisationId);
             chain.doFilter(request, response);
         } finally {
-            MDC.remove(MDC_ORGANISATION_ID);
+            MDC.remove(LogFields.TENANT_ID);
         }
     }
 
     private void rejectMissingHeader(HttpServletResponse response) throws IOException {
+        log.atWarn()
+            .addKeyValue(LogFields.EVENT_REASON, "organisation-header-missing")
+            .log("Refused request");
         String detail = "Missing required header " + ORGANISATION_ID_HEADER;
-        log.warn("Rejected trader notification request: {}", detail);
         ProblemDetail problem = ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST, TYPE_BAD_REQUEST, "Bad Request", detail);
         response.setStatus(HttpStatus.BAD_REQUEST.value());

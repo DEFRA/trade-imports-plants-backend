@@ -49,7 +49,7 @@ class AdminNotificationIT extends IntegrationBase {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
             .andExpect(status().isNoContent());
@@ -73,7 +73,7 @@ class AdminNotificationIT extends IntegrationBase {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(
                     List.of(created.getReferenceNumber(), "26-MSSNG1"))))
@@ -101,7 +101,7 @@ class AdminNotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
             .andExpect(status().isUnauthorized());
@@ -118,7 +118,7 @@ class AdminNotificationIT extends IntegrationBase {
         mockMvc.perform(delete("/notifications")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(AdminSecretFilter.HEADER_NAME, "wrong-secret")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1")
                 .content(objectMapper.writeValueAsString(List.of(created.getReferenceNumber()))))
             .andExpect(status().isUnauthorized());
@@ -135,7 +135,7 @@ class AdminNotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(2));
@@ -162,7 +162,7 @@ class AdminNotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(moreThanOnePage));
@@ -174,7 +174,7 @@ class AdminNotificationIT extends IntegrationBase {
     void deleteAll_shouldAnswerWithZero_whenThereIsNothingToDelete() throws Exception {
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, ADMIN_SECRET)
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.notificationsDeleted").value(0));
@@ -185,7 +185,7 @@ class AdminNotificationIT extends IntegrationBase {
         NotificationAggregate created = createNewNotification(TRACE_ID);
 
         mockMvc.perform(delete("/notifications/all")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isUnauthorized());
 
@@ -200,7 +200,7 @@ class AdminNotificationIT extends IntegrationBase {
 
         mockMvc.perform(delete("/notifications/all")
                 .header(AdminSecretFilter.HEADER_NAME, "wrong-secret")
-                .header(NotificationController.HEADER_TRACE_ID, "trace-1")
+                .header(traceIdHeader, "trace-1")
                 .header(NotificationController.HEADER_USER_ID, "user-1"))
             .andExpect(status().isUnauthorized());
 
