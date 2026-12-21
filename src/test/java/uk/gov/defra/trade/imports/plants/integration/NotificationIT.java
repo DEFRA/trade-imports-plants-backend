@@ -7,7 +7,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.time.Instant;
 import java.util.List;
 import org.bson.Document;
@@ -25,6 +29,7 @@ import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
 import uk.gov.defra.trade.imports.plants.notification.NotificationRepository;
+import uk.gov.defra.trade.imports.plants.notification.NotificationService;
 import uk.gov.defra.trade.imports.plants.notification.NotificationStatus;
 import uk.gov.defra.trade.imports.plants.notification.ReferenceNumberGenerator;
 import uk.gov.defra.trade.imports.plants.notification.SaveNotificationDto;
@@ -290,6 +295,20 @@ class NotificationIT extends IntegrationBase {
         mockMvc.perform(get("/notifications/{referenceNumber}/fulfilments", created.getReferenceNumber())
                 .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, OTHER_ORGANISATION_ID))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void fulfilments_shouldLogTheRefusalWithTheCallersOrganisation_forAnotherOrganisation()
+        throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+
+        List<ILoggingEvent> lines = loggedBy(NotificationService.class, () ->
+            mockMvc.perform(get("/notifications/{referenceNumber}/fulfilments", created.getReferenceNumber())
+                    .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, OTHER_ORGANISATION_ID))
+                .andExpect(status().isForbidden()));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Trader notification access denied");
+        assertThat(line.getMDCPropertyMap()).containsEntry("tenant.id", OTHER_ORGANISATION_ID);
     }
 
     @ParameterizedTest

@@ -2,14 +2,16 @@ package uk.gov.defra.trade.imports.plants.configuration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.messagesOf;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import io.micrometer.core.annotation.Counted;
 import io.micrometer.core.annotation.Timed;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 import org.springframework.boot.ApplicationRunner;
@@ -61,32 +63,47 @@ class MetricsConfigTest {
     }
 
     @Test
-    void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
-        List<String> logged =
-            messagesOf(
-                loggedBy(
-                    MetricsConfig.class,
-                    () ->
-                        contextRunner
-                            .withPropertyValues("aws.emf.enabled=true")
-                            .run(
-                                context ->
-                                    assertThat(context).hasSingleBean(EmfMeterRegistry.class))));
+    void timedAspect_shouldLogTheClassOfTheMeterRegistryItIsGiven() {
+        List<ILoggingEvent> logged =
+            loggedBy(
+                MetricsConfig.class,
+                Level.DEBUG,
+                () -> metricsConfig.timedAspect(meterRegistry));
 
-        assertThat(logged)
-            .contains(
-                "Publishing metrics to CloudWatch namespace trade-imports-plants-backend every PT1M");
-        assertThat(logged).noneMatch(line -> line.contains("EMF environment"));
+        assertOneLineWithFields(
+            logged,
+            Level.DEBUG,
+            "Creating TimedAspect",
+            Map.of("tenant.message", "meterRegistry SimpleMeterRegistry"));
+    }
+
+    @Test
+    void emfMeterRegistry_shouldBeCreatedAndLogItsNamespaceAndStep_whenEmfIsEnabledWithNoEnvironment() {
+        List<ILoggingEvent> logged =
+            loggedBy(
+                MetricsConfig.class,
+                Level.INFO,
+                () ->
+                    contextRunner
+                        .withPropertyValues("aws.emf.enabled=true")
+                        .run(
+                            context -> assertThat(context).hasSingleBean(EmfMeterRegistry.class)));
+
+        assertOneLineWithFields(
+            logged,
+            Level.INFO,
+            "Publishing metrics to CloudWatch",
+            Map.of("tenant.message", "namespace trade-imports-plants-backend, step PT1M"));
     }
 
     @Test
     void emfMeterRegistry_shouldOverrideTheEmfEnvironmentAndSaySo_whenAnEnvironmentIsNamed() {
         Environments restoreTo = EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride();
         try {
-            List<String> logged =
-                messagesOf(
+            List<ILoggingEvent> logged =
                     loggedBy(
                         MetricsConfig.class,
+                        Level.INFO,
                         () ->
                             contextRunner
                                 .withPropertyValues(
@@ -94,9 +111,18 @@ class MetricsConfigTest {
                                 .run(
                                     context ->
                                         assertThat(context)
-                                            .hasSingleBean(EmfMeterRegistry.class))));
+                                            .hasSingleBean(EmfMeterRegistry.class)));
 
-            assertThat(logged).contains("Writing metrics to the Local EMF environment");
+            assertOneLineWithFields(
+                logged.stream()
+                    .filter(
+                        event ->
+                            event.getFormattedMessage()
+                                .equals("Writing metrics to the EMF environment"))
+                    .toList(),
+                Level.INFO,
+                "Writing metrics to the EMF environment",
+                Map.of("tenant.message", "environment Local"));
             assertThat(EnvironmentConfigurationProvider.getConfig().getEnvironmentOverride())
                 .isEqualTo(Environments.Local);
         } finally {

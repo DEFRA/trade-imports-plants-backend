@@ -4,21 +4,30 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter.MDC_TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.logging.LogFields.TRACE_ID;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.asWrittenByEcsEncoder;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertLogsStandInFor;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFieldsAndCause;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import java.lang.reflect.Method;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -44,19 +53,16 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleValidationException_shouldReturnBadRequestWithFieldErrors() {
-        // Given
         String traceId = "test-trace-123";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
 
         MethodArgumentNotValidException exception = createValidationException(
             new FieldError("notification", "origin", "must not be null"),
             new FieldError("notification", "commodity", "must not be blank")
         );
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problemDetail.getTitle()).isEqualTo("Validation Error");
@@ -74,18 +80,14 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleValidationException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
         MethodArgumentNotValidException exception = createValidationException(
             new FieldError("notification", "origin", "must not be null")
         );
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleValidationException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
         Map<String, Object> properties = problemDetail.getProperties();
         if (properties != null) {
             assertThat(properties).doesNotContainKey("traceId");
@@ -93,16 +95,30 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleValidationException_shouldLogTheStandInAndNoRejectedValue() {
+        MethodArgumentNotValidException exception = createValidationException(
+            new FieldError(
+                "notification", "origin", "rejected-origin-value", false, null, null, "must not be null"));
+
+        ILoggingEvent line = assertOneLine(
+            loggedBy(GlobalExceptionHandler.class, Level.WARN,
+                () -> exceptionHandler.handleValidationException(exception)),
+            Level.WARN,
+            "Validation error");
+
+        assertThat(keyValues(line)).isEmpty();
+        assertLogsStandInFor(line, MethodArgumentNotValidException.class);
+        assertThat(asWrittenByEcsEncoder(line).toString()).doesNotContain("rejected-origin-value");
+    }
+
+    @Test
     void handleUnreadableRequestBody_shouldReturnBadRequestWithoutEchoingTheParserMessage() {
-        // Given
         String traceId = "test-trace-321";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         HttpMessageNotReadableException exception = unreadableRequestBodyException();
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleUnreadableRequestBody(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(problemDetail.getTitle()).isEqualTo("Malformed Request");
@@ -114,8 +130,6 @@ class GlobalExceptionHandlerTest {
                 + "field is a date, for example 2026-12-12, and that each timestamp is "
                 + "an RFC 3339 instant, for example 2026-12-12T00:00:00Z");
 
-        // An unreadable body is its own problem type, not field validation: nothing bound, so
-        // there is no errors map - which is what keeps one type URI to one response shape.
         assertThat(problemDetail.getProperties()).doesNotContainKey("errors");
 
         String[] parserMessageMarkers = {
@@ -127,37 +141,39 @@ class GlobalExceptionHandlerTest {
             "reference chain"
         };
 
-        // Pin the fixture: the parser message really does carry every marker, so the non-leak
-        // assertion below cannot pass just because the marker was never there to leak.
         assertThat(exception.getMessage()).contains(parserMessageMarkers);
-
-        // The parser message quotes the submitted value and names internal types - none of it
-        // may reach the caller.
         assertThat(problemDetail.getDetail()).doesNotContain(parserMessageMarkers);
     }
 
     @Test
-    void handleUnreadableRequestBody_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
+    void handleUnreadableRequestBody_shouldLogTheStandInWithoutTheParserMessage() {
         HttpMessageNotReadableException exception = unreadableRequestBodyException();
 
-        // When
+        List<ILoggingEvent> lines =
+            loggedBy(
+                GlobalExceptionHandler.class,
+                Level.WARN,
+                () -> exceptionHandler.handleUnreadableRequestBody(exception));
+
+        ILoggingEvent line = assertOneLine(lines, Level.WARN, "Unreadable request body");
+        assertThat(keyValues(line)).isEmpty();
+        assertLogsStandInFor(line, HttpMessageNotReadableException.class);
+    }
+
+    @Test
+    void handleUnreadableRequestBody_shouldHandleNullTraceId() {
+        HttpMessageNotReadableException exception = unreadableRequestBodyException();
+
         ProblemDetail problemDetail = exceptionHandler.handleUnreadableRequestBody(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
         Map<String, Object> properties = problemDetail.getProperties();
         if (properties != null) {
             assertThat(properties).doesNotContainKey("traceId");
         }
     }
 
-    /**
-     * An instant where a date-only {@code LocalDate} is required, carrying the kind of Jackson
-     * message the handler logs but must not echo back to the caller.
-     */
     private static HttpMessageNotReadableException unreadableRequestBodyException() {
         String parserMessage = "JSON parse error: Cannot deserialize value of type "
             + "`java.time.LocalDate` from String \"1999-07-04T00:00:00Z\": Failed to deserialize "
@@ -173,15 +189,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleNotFoundException_shouldReturnNotFound() {
-        // Given
         String traceId = "test-trace-456";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleNotFoundException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
         assertThat(problemDetail.getTitle()).isEqualTo("Resource Not Found");
@@ -193,16 +206,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleNotFoundException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
         NotFoundException exception = new NotFoundException("Resource not found");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleNotFoundException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.NOT_FOUND.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
         Map<String, Object> properties = problemDetail.getProperties();
         if (properties != null) {
             assertThat(properties).doesNotContainKey("traceId");
@@ -211,15 +220,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleConflictException_shouldReturnConflict() {
-        // Given
         String traceId = "test-trace-789";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         ConflictException exception = new ConflictException("Notification with reference DRAFT.IMP.2026.001 already exists");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleConflictException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(problemDetail.getTitle()).isEqualTo("Resource Conflict");
@@ -231,16 +237,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleConflictException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
         ConflictException exception = new ConflictException("Resource conflict");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleConflictException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
         Map<String, Object> properties = problemDetail.getProperties();
         if (properties != null) {
             assertThat(properties).doesNotContainKey("traceId");
@@ -249,15 +251,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleException_shouldReturnInternalServerError_forRuntimeException() {
-        // Given
         String traceId = "test-trace-999";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         RuntimeException exception = new RuntimeException("Unexpected database error");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
         assertThat(problemDetail.getTitle()).isEqualTo("Internal Server Error");
@@ -268,43 +267,129 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void handleException_shouldLogOneErrorWithAFixedMessageAndTheThrowable() {
+        RuntimeException exception = new RuntimeException("database down");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.ERROR,
+            "Unexpected error",
+            Map.of(),
+            RuntimeException.class,
+            "database down");
+    }
+
+    @Test
+    void handleConstraintViolationException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        ConstraintViolationException exception = createConstraintViolationException(
+            "findAll.page", "must be greater than or equal to 1");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class,
+            () -> exceptionHandler.handleConstraintViolationException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Constraint violation",
+            Map.of(),
+            ConstraintViolationException.class,
+            exception.getMessage());
+    }
+
+    @Test
+    void handleBadRequestException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        BadRequestException exception = new BadRequestException("Page size is too large");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleBadRequestException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Bad request",
+            Map.of(),
+            BadRequestException.class,
+            "Page size is too large");
+    }
+
+    @Test
+    void handleOptimisticLockingFailure_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        OptimisticLockingFailureException exception =
+            new OptimisticLockingFailureException("Stale concurrency token");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class,
+            () -> exceptionHandler.handleOptimisticLockingFailure(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Stale-concurrencyToken conflict",
+            Map.of(),
+            OptimisticLockingFailureException.class,
+            "Stale concurrency token");
+    }
+
+    @Test
+    void handleNotFoundException_shouldWriteNoLogLine() {
+        NotFoundException exception = new NotFoundException("Notification with id 12345 not found");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class,
+            Level.TRACE,
+            () -> exceptionHandler.handleNotFoundException(exception));
+
+        assertThat(lines).isEmpty();
+    }
+
+    @Test
+    void handleConflictException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+        ConflictException exception = new ConflictException("Notification already exists");
+
+        List<ILoggingEvent> lines = loggedBy(
+            GlobalExceptionHandler.class, () -> exceptionHandler.handleConflictException(exception));
+
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Resource conflict",
+            Map.of(),
+            ConflictException.class,
+            "Notification already exists");
+    }
+
+    @Test
     void handleException_shouldReturnInternalServerError_forIllegalStateException() {
-        // Given
         IllegalStateException exception = new IllegalStateException("Invalid state");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
     }
 
     @Test
     void handleException_shouldReturnInternalServerError_forIllegalArgumentException() {
-        // Given
         IllegalArgumentException exception = new IllegalArgumentException("Invalid argument");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
     }
 
     @Test
     void handleException_shouldHandleNullTraceId() {
-        // Given - no trace ID in MDC
         RuntimeException exception = new RuntimeException("Error");
 
-        // When
         ProblemDetail problemDetail = exceptionHandler.handleException(exception);
 
-        // Then
         assertThat(problemDetail).isNotNull();
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
-        // When traceId is null, the property is never set, so properties may be null or not contain traceId
         Map<String, Object> properties = problemDetail.getProperties();
         if (properties != null) {
             assertThat(properties).doesNotContainKey("traceId");
@@ -314,7 +399,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void handleForbiddenException_shouldReturnForbiddenWithDetail() {
         String traceId = "test-trace-forbidden-1";
-        MDC.put(MDC_TRACE_ID, traceId);
+        MDC.put(TRACE_ID, traceId);
         String detail =
             "Cannot read fulfilments for notification with reference number: "
                 + "GBN-DP-26-ABC001 organisationId: 5900002";
@@ -332,23 +417,22 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleForbiddenException_shouldLogTheReferenceAndOrganisationOnceWithoutAStackTrace() {
-        String traceId = "test-trace-forbidden-1";
-        MDC.put(MDC_TRACE_ID, traceId);
-        String detail =
-            "Cannot read fulfilments for notification with reference number: "
-                + "GBN-DP-26-ABC001 organisationId: 5900002";
+    void handleForbiddenException_shouldLogOneFixedMessageWithTheThrowable() {
+        ForbiddenException refusal = new ForbiddenException("Cannot read fulfilments");
 
         List<ILoggingEvent> lines =
             loggedBy(
                 GlobalExceptionHandler.class,
                 Level.WARN,
-                () -> exceptionHandler.handleForbiddenException(new ForbiddenException(detail)));
+                () -> exceptionHandler.handleForbiddenException(refusal));
 
-        ILoggingEvent line =
-            assertOneLine(lines, Level.WARN, "Forbidden: " + detail + " (trace: " + traceId + ")");
-        assertThat(line.getFormattedMessage()).containsOnlyOnce("organisationId");
-        assertThat(line.getThrowableProxy()).isNull();
+        assertOneLineWithFieldsAndCause(
+            lines,
+            Level.WARN,
+            "Forbidden",
+            Map.of(),
+            ForbiddenException.class,
+            "Cannot read fulfilments");
     }
 
     @Test
@@ -365,9 +449,21 @@ class GlobalExceptionHandlerTest {
             p -> assertThat(p).doesNotContainKey("traceId"));
     }
 
+    private ConstraintViolationException createConstraintViolationException(
+            String propertyPath, String message) {
+        Path path = mock(Path.class);
+        when(path.toString()).thenReturn(propertyPath);
+
+        @SuppressWarnings("unchecked")
+        ConstraintViolation<Object> violation = mock(ConstraintViolation.class);
+        when(violation.getPropertyPath()).thenReturn(path);
+        when(violation.getMessage()).thenReturn(message);
+
+        return new ConstraintViolationException(Set.of(violation));
+    }
+
     private MethodArgumentNotValidException createValidationException(FieldError... fieldErrors) {
         try {
-            // Create a real MethodParameter with an actual method to avoid NullPointerException
             Method testMethod = this.getClass().getDeclaredMethod("setUp");
             MethodParameter methodParameter = new MethodParameter(testMethod, -1);
 

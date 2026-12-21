@@ -8,9 +8,12 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLineWithFields;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.keyValues;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedBy;
-import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.messagesOf;
+import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.loggedLinesOf;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +21,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TimeZone;
 import org.bson.Document;
@@ -39,6 +43,8 @@ import uk.gov.defra.trade.imports.plants.configuration.NotificationTtlConfig;
 import uk.gov.defra.trade.imports.plants.exceptions.BadRequestException;
 import uk.gov.defra.trade.imports.plants.exceptions.ForbiddenException;
 import uk.gov.defra.trade.imports.plants.exceptions.NotFoundException;
+import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.LoggedLine;
+import uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.ThrowingRunnable;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 
 @ExtendWith(MockitoExtension.class)
@@ -203,13 +209,20 @@ class NotificationServiceTest {
 
     @Test
     void saveNotification_shouldLogEachAttemptWithNoPromiseOfARetry_whenAllPersistenceAttemptsCollide() {
-        List<String> messages = messagesLoggedDuring(
+        List<LoggedLine> lines = linesLoggedDuring(
             () -> saveWhoseThreeAttemptsCollide(new DuplicateKeyException("last collision")));
 
-        assertThat(messages).containsExactly(
-            "Reference number " + attemptedReferences.get(0) + " collided on persistence attempt 1/3",
-            "Reference number " + attemptedReferences.get(1) + " collided on persistence attempt 2/3",
-            "Reference number " + attemptedReferences.get(2) + " collided on persistence attempt 3/3");
+        assertThat(lines).containsExactly(
+            collision(attemptedReferences.get(0), "attempt 1/3"),
+            collision(attemptedReferences.get(1), "attempt 2/3"),
+            collision(attemptedReferences.get(2), "attempt 3/3"));
+    }
+
+    private static LoggedLine collision(String referenceNumber, String attempt) {
+        return new LoggedLine(
+            Level.WARN,
+            "Reference number collided on persistence",
+            Map.of("event.reference", referenceNumber, "tenant.message", attempt));
     }
 
     @Test
@@ -492,17 +505,33 @@ class NotificationServiceTest {
         verify(notificationRepository, never()).save(any());
     }
 
-    private static List<String> messagesLoggedDuring(Runnable action) {
-        return messagesOf(loggedBy(NotificationService.class, action));
+    private static List<LoggedLine> linesLoggedDuring(ThrowingRunnable action) {
+        return loggedLinesOf(loggedBy(NotificationService.class, action));
+    }
+
+    private static LoggedLine referenceLine(String referenceNumber, String message) {
+        return new LoggedLine(Level.INFO, message, Map.of("event.reference", referenceNumber));
+    }
+
+    private static LoggedLine statusChanged(String fromAndToStatus) {
+        return new LoggedLine(
+            Level.INFO,
+            "Notification status changed",
+            Map.of("event.reference", REFERENCE, "tenant.message", fromAndToStatus));
+    }
+
+    private static LoggedLine tenantMessageLine(String message, String tenantMessage) {
+        return new LoggedLine(Level.INFO, message, Map.of("tenant.message", tenantMessage));
     }
 
     @Test
     void softDeleteNotification_shouldLogTheReferenceAndNothingChanged_whenAlreadyDeleted() {
         repositoryHolds(stored(NotificationStatus.DELETED));
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Notification 26-ABC123 is already DELETED, nothing changed");
+        assertThat(lines).containsExactly(
+            referenceLine(REFERENCE, "Notification is already DELETED, nothing changed"));
     }
 
     @Test
@@ -510,9 +539,9 @@ class NotificationServiceTest {
         repositoryHolds(stored(NotificationStatus.DRAFT));
         repositoryEchoesSaves();
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.softDeleteNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Notification 26-ABC123 status changed from DRAFT to DELETED");
+        assertThat(lines).containsExactly(statusChanged("fromStatus DRAFT, toStatus DELETED"));
     }
 
     @Test
@@ -520,9 +549,9 @@ class NotificationServiceTest {
         repositoryHolds(stored(NotificationStatus.AMEND));
         repositoryEchoesSaves();
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Notification 26-ABC123 status changed from AMEND to SUBMITTED");
+        assertThat(lines).containsExactly(statusChanged("fromStatus AMEND, toStatus SUBMITTED"));
     }
 
     @Test
@@ -532,18 +561,18 @@ class NotificationServiceTest {
         repositoryHolds(submitted);
         repositoryEchoesSaves();
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.amendNotification(REFERENCE, ORGANISATION_ID));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.amendNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Notification 26-ABC123 status changed from SUBMITTED to AMEND");
+        assertThat(lines).containsExactly(statusChanged("fromStatus SUBMITTED, toStatus AMEND"));
     }
 
     @Test
     void cancelAmendNotification_shouldLogTheStatusChange() {
         repositoryHoldsAnAmendmentWithBaselines();
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.cancelAmendNotification(REFERENCE, ORGANISATION_ID));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.cancelAmendNotification(REFERENCE, ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Notification 26-ABC123 status changed from AMEND to SUBMITTED");
+        assertThat(lines).containsExactly(statusChanged("fromStatus AMEND, toStatus SUBMITTED"));
     }
 
     @Test
@@ -551,11 +580,11 @@ class NotificationServiceTest {
         repositoryEchoesSaves();
         List<NotificationAggregate> created = new ArrayList<>();
 
-        List<String> messages = messagesLoggedDuring(
+        List<LoggedLine> lines = linesLoggedDuring(
             () -> created.add(notificationService.saveNotification(NotificationDto.builder().build(), ORGANISATION_ID)));
 
-        assertThat(messages).containsExactly(
-            "Notification saved with reference number: " + created.getFirst().getReferenceNumber());
+        assertThat(lines).containsExactly(
+            referenceLine(created.getFirst().getReferenceNumber(), "NotificationAggregate saved"));
     }
 
     @Test
@@ -563,10 +592,10 @@ class NotificationServiceTest {
         repositoryHolds(stored(NotificationStatus.DRAFT));
         repositoryEchoesSaves();
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.replace(REFERENCE,
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.replace(REFERENCE,
             NotificationDto.builder().concurrencyToken(2L).build(), ORGANISATION_ID));
 
-        assertThat(messages).containsExactly("Updating notification 26-ABC123");
+        assertThat(lines).containsExactly(referenceLine(REFERENCE, "Updating notification"));
     }
 
     private void onlyReferenceExistsAmong(List<String> requestedReferences) {
@@ -614,10 +643,11 @@ class NotificationServiceTest {
     void deleteByReferenceNumbers_shouldLogTheCountAndReferenceNumbers_whenEveryReferenceExists() {
         onlyReferenceExistsAmong(List.of(REFERENCE));
 
-        List<String> messages = messagesLoggedDuring(
+        List<LoggedLine> lines = linesLoggedDuring(
             () -> notificationService.deleteByReferenceNumbers(List.of(REFERENCE), AUDIT_CONTEXT));
 
-        assertThat(messages).containsExactly("Deleting 1 notifications: [26-ABC123]");
+        assertThat(lines).containsExactly(
+            tenantMessageLine("Deleting notifications", "notificationCount 1, referenceNumbers 26-ABC123"));
     }
 
     @Test
@@ -625,6 +655,19 @@ class NotificationServiceTest {
         Throwable thrown = deleteWithAMissingReference();
 
         assertThat(thrown).isInstanceOf(NotFoundException.class).hasMessageContaining("26-MSSNG1");
+    }
+
+    @Test
+    void deleteByReferenceNumbers_shouldLogTheMissingReferenceNumbers_whenAnyReferenceIsMissing() {
+        List<ILoggingEvent> lines = loggedBy(NotificationService.class, this::deleteWithAMissingReference);
+
+        assertOneLineWithFields(
+            lines,
+            Level.WARN,
+            "Notifications to delete not found",
+            Map.of(
+                "tenant.message", "missingReferenceNumbers 26-MSSNG1",
+                "event.reason", "notification-not-found"));
     }
 
     @Test
@@ -684,9 +727,9 @@ class NotificationServiceTest {
     void deleteAll_shouldLogTheCount() {
         when(notificationRepository.count()).thenReturn(7L);
 
-        List<String> messages = messagesLoggedDuring(() -> notificationService.deleteAll(AUDIT_CONTEXT));
+        List<LoggedLine> lines = linesLoggedDuring(() -> notificationService.deleteAll(AUDIT_CONTEXT));
 
-        assertThat(messages).containsExactly("Deleting all 7 notifications");
+        assertThat(lines).containsExactly(tenantMessageLine("Deleting all notifications", "notificationCount 7"));
     }
 
     @Test
@@ -718,5 +761,83 @@ class NotificationServiceTest {
             .isInstanceOf(ForbiddenException.class)
             .hasMessageContaining(REFERENCE)
             .hasMessageContaining(ORGANISATION_ID);
+    }
+
+    private static void assertOnlyAccessDeniedLogged(ThrowingRunnable action) {
+        assertOneLineWithFields(
+            loggedBy(NotificationService.class, action),
+            Level.WARN,
+            "Trader notification access denied",
+            Map.of(
+                "event.reference", REFERENCE,
+                "event.reason", "notification-belongs-to-another-organisation"));
+    }
+
+    @Test
+    void findFulfilmentsView_shouldLogTheRefusal_whenReferenceBelongsToAnotherOrganisation() {
+        when(notificationRepository.findFulfilmentsViewByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(true);
+
+        assertOnlyAccessDeniedLogged(() -> assertThatThrownBy(
+            () -> notificationService.findFulfilmentsView(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(ForbiddenException.class));
+    }
+
+    @Test
+    void submitNotification_shouldLogTheRefusal_whenReferenceBelongsToAnotherOrganisation() {
+        when(notificationRepository.findByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(true);
+
+        assertOnlyAccessDeniedLogged(() -> assertThatThrownBy(
+            () -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
+    private static void assertOnlyNotFoundLogged(ThrowingRunnable action) {
+        assertOneLineWithFields(
+            loggedBy(NotificationService.class, action),
+            Level.WARN,
+            "Trader notification not found",
+            Map.of(
+                "event.reference", REFERENCE,
+                "event.reason", "notification-not-found"));
+    }
+
+    @Test
+    void findFulfilmentsView_shouldLogTheReference_whenReferenceDoesNotExist() {
+        when(notificationRepository.findFulfilmentsViewByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(false);
+
+        assertOnlyNotFoundLogged(() -> assertThatThrownBy(
+            () -> notificationService.findFulfilmentsView(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
+    @Test
+    void submitNotification_shouldLogTheReference_whenReferenceDoesNotExist() {
+        when(notificationRepository.findByReferenceNumberAndOrganisationId(REFERENCE, ORGANISATION_ID))
+            .thenReturn(Optional.empty());
+        when(notificationRepository.existsByReferenceNumber(REFERENCE)).thenReturn(false);
+
+        assertOnlyNotFoundLogged(() -> assertThatThrownBy(
+            () -> notificationService.submitNotification(REFERENCE, ORGANISATION_ID))
+            .isInstanceOf(NotFoundException.class));
+    }
+
+    @Test
+    void copyNotification_shouldLogTheReferenceUnderAFixedMessage() {
+        repositoryHolds(stored(NotificationStatus.DRAFT));
+        repositoryEchoesSaves();
+
+        List<ILoggingEvent> lines = loggedBy(NotificationService.class,
+            () -> notificationService.copyNotification(REFERENCE, 2L, ORGANISATION_ID));
+
+        ILoggingEvent copying = lines.getFirst();
+        assertThat(copying.getLevel()).isEqualTo(Level.INFO);
+        assertThat(copying.getFormattedMessage()).isEqualTo("Copying notification");
+        assertThat(keyValues(copying)).containsOnly(Map.entry("event.reference", REFERENCE));
     }
 }

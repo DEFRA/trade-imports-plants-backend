@@ -8,6 +8,8 @@ import org.springframework.retry.RetryCallback;
 import org.springframework.retry.RetryContext;
 import org.springframework.retry.RetryListener;
 import org.springframework.retry.support.RetryTemplate;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 /**
  * Re-issues the commit on the same session when MongoDB labels it
@@ -50,7 +52,10 @@ public class CommitRetryingMongoTransactionManager extends MongoTransactionManag
             RetryCallback<T, E> callback, Throwable failure) {
 
             if (isUnknownCommitResult(failure)) {
-                log.warn("Mongo commit result unknown: attempt={}", context.getRetryCount());
+                LogFields.withTenantMessage(
+                        log.atWarn(), NamedValuesText.of("attempt", context.getRetryCount()))
+                    .setCause(failure)
+                    .log("Mongo commit result unknown");
             }
         }
 
@@ -59,8 +64,11 @@ public class CommitRetryingMongoTransactionManager extends MongoTransactionManag
             RetryCallback<T, E> callback, Throwable failure) {
 
             if (isUnknownCommitResult(failure)) {
-                log.error("Mongo commit result still unknown after {} attempts and {}ms",
-                    context.getRetryCount(), retryTimeoutMs, failure);
+                LogFields.withTenantMessage(
+                        log.atError(), NamedValuesText.of(
+                            "attempts", context.getRetryCount(), "retryTimeoutMs", retryTimeoutMs))
+                    .setCause(failure)
+                    .log("Mongo commit result still unknown");
             }
         }
     }
