@@ -283,7 +283,7 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleConstraintViolationException_shouldLogOneWarningWithAFixedMessageAndTheThrowable() {
+    void handleConstraintViolationException_shouldLogOneWarningWithTheReasonTheInvalidParametersAndTheThrowable() {
         ConstraintViolationException exception = createConstraintViolationException(
             "findAll.page", "must be greater than or equal to 1");
 
@@ -295,7 +295,9 @@ class GlobalExceptionHandlerTest {
             lines,
             Level.WARN,
             "Constraint violation",
-            Map.of(),
+            Map.of(
+                "event.reason", "constraint-violation",
+                "tenant.message", "invalidParameters page"),
             ConstraintViolationException.class,
             exception.getMessage());
     }

@@ -5,6 +5,7 @@ import jakarta.validation.ConstraintViolationException;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeSet;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import uk.gov.defra.trade.imports.plants.logging.ExceptionWithoutInput;
+import uk.gov.defra.trade.imports.plants.logging.LogFields;
+import uk.gov.defra.trade.imports.plants.logging.NamedValuesText;
 
 /**
  * Turns application exceptions into RFC 7807 {@link ProblemDetail} responses that carry the
@@ -87,18 +90,21 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolationException(ConstraintViolationException ex) {
-        log.warn("Constraint violation", ex);
+        Map<String, String> errors = new HashMap<>();
+        for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
+            errors.put(lastPathSegment(violation), violation.getMessage());
+        }
+        LogFields.withTenantMessage(
+                LogFields.withReason(log.atWarn(), "constraint-violation"),
+                NamedValuesText.of("invalidParameters", String.join(" ", new TreeSet<>(errors.keySet()))))
+            .setCause(ex)
+            .log("Constraint violation");
 
         ProblemDetail problemDetail = ProblemDetailsFactory.problemDetail(
             HttpStatus.BAD_REQUEST,
             TYPE_VALIDATION_ERROR,
             "Validation Error",
             "Validation failed for one or more fields");
-
-        Map<String, String> errors = new HashMap<>();
-        for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
-            errors.put(lastPathSegment(violation), violation.getMessage());
-        }
         problemDetail.setProperty("errors", errors);
 
         return problemDetail;
