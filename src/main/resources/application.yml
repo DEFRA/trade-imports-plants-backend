@@ -41,7 +41,6 @@ cdp:
 
 # AWS configuration
 aws:
-  region: ${AWS_REGION:eu-west-2}
   emf:
     enabled: ${AWS_EMF_ENABLED:true}
     environment: ${AWS_EMF_ENVIRONMENT:}
