@@ -14,10 +14,12 @@ updates:
     # so even a major arrives as one PR for the whole set.
     groups:
       # httpclient5 is built against one httpcore5 release and fails at
-      # runtime on an older one, and the AWS SDK's default sync client runs on
-      # it. Spring Boot manages both today, so they move with the Boot parent;
-      # this group makes a repo that pins them move the client and core in one
-      # pull request.
+      # runtime on an older one, and the AWS SDK's apache5-client runs on it.
+      # No repo declares a version for either today: they come from the Spring
+      # Boot parent, so this group raises nothing and only keeps a future
+      # pin's client and core in one pull request. A bad pair goes red through
+      # each service's own build guard and HTTPS-through-proxy integration
+      # test, not through this group.
       apache-httpcomponents:
         applies-to: version-updates
         patterns:
