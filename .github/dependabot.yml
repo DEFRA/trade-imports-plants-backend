@@ -3,6 +3,15 @@
 # file and regenerate. A hand edit here fails `--check`.
 version: 2
 
+multi-ecosystem-groups:
+  # The docker and docker-compose updates below share an image, so they move
+  # together on this schedule, local time.
+  docker-images:
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
 updates:
   # Update Maven packages
   - package-ecosystem: maven
@@ -172,7 +181,9 @@ updates:
 
   # Update the images Dockerfiles are built from
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - '/'
+      - '/src/test/resources/containers'
     open-pull-requests-limit: 10
 
     # Wait 7 days after a release before proposing it, so a broken release is
@@ -180,11 +191,12 @@ updates:
     cooldown:
       default-days: 7
 
-    # Check for updates on this schedule, local time
-    schedule:
-      interval: weekly
-      time: '10:30'
-      timezone: 'Europe/London'
+    # An image is written in both Dockerfiles and Compose files, so both
+    # updates join one group and one pull request moves every image, on the
+    # group schedule.
+    multi-ecosystem-group: docker-images
+    patterns:
+      - '*'
 
   # Update the images Compose files run
   - package-ecosystem: docker-compose
@@ -196,8 +208,9 @@ updates:
     cooldown:
       default-days: 7
 
-    # Check for updates on this schedule, local time
-    schedule:
-      interval: weekly
-      time: '10:30'
-      timezone: 'Europe/London'
+    # An image is written in both Dockerfiles and Compose files, so both
+    # updates join one group and one pull request moves every image, on the
+    # group schedule.
+    multi-ecosystem-group: docker-images
+    patterns:
+      - '*'

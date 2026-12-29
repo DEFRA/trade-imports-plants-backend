@@ -16,6 +16,11 @@
     <property name="files" value="[\\/]src[\\/]main[\\/]"/>
   </module>
 
+  <module name="SuppressionSingleFilter">
+    <property name="id" value="containerImageFromDockerfile"/>
+    <property name="files" value="[\\/]testsupport[\\/]ContainerImages\.java$"/>
+  </module>
+
   <module name="RegexpMultiline">
     <property name="id" value="logThrowableNotMessage"/>
     <property name="format" value="\blog\.(warn|error)\([^;]*\.getMessage\(\)\s*\)\s*;"/>
@@ -47,6 +52,20 @@
       <property name="format" value="\bThread\.(onSpinWait|sleep)\s*\("/>
       <property name="ignoreComments" value="true"/>
       <property name="message" value="Tests must not spin or sleep. Wait on the condition, not on the clock."/>
+    </module>
+
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="containerImageFromDockerfile"/>
+      <property name="format" value="\bDockerImageName\.parse\b|\bRemoteDockerImage\s*\(|\bnew\s+\w*Container\s*(&lt;[^&gt;]*&gt;)?\s*\(\s*&quot;"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="Name a container image in src/test/resources/containers/&lt;name&gt;.Dockerfile and read it with ContainerImages.named, so Dependabot moves its tag."/>
+    </module>
+
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="containerImageFromDockerfile"/>
+      <property name="format" value="&quot;[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)+(:[A-Za-z0-9._-]+|@sha256:[0-9a-f]+)&quot;|&quot;[a-z0-9._/-]+:latest&quot;"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="Name a container image in src/test/resources/containers/&lt;name&gt;.Dockerfile and read it with ContainerImages.named, so Dependabot moves its tag."/>
     </module>
   </module>
 </module>

@@ -2,16 +2,12 @@ package uk.gov.defra.trade.imports.plants.integration;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.testcontainers.utility.DockerImageName.parse;
 import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport.ORGANISATION_ID;
 import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport.withOrganisation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
 import org.bson.Document;
-import org.junit.jupiter.api.AfterEach;
-import org.mockserver.client.MockServerClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -24,22 +20,18 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.MockServerContainer;
-import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 import uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
 import uk.gov.defra.trade.imports.plants.notification.SaveNotificationDto;
+import uk.gov.defra.trade.imports.plants.testsupport.ContainerImages;
 
-@Slf4j
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("integration-test")
 abstract class IntegrationBase {
-
-  static final List<String> SERVICES_TO_MOCK = List.of();
 
   @LocalServerPort
   int port;
@@ -56,46 +48,18 @@ abstract class IntegrationBase {
   @Value(RequestTracingFilter.TRACE_ID_HEADER_PROPERTY)
   protected String traceIdHeader;
 
-  private MockServerClient mockServerClient;
-
-  static final MockServerContainer MOCK_SERVER_CONTAINER = new MockServerContainer(
-      parse("mockserver/mockserver").withTag(
-          "mockserver-" + MockServerClient.class.getPackage().getImplementationVersion()));
-
-  static final DockerImageName MONGO_IMAGE = DockerImageName.parse("mongo:7.0");
+  static final DockerImageName MONGO_IMAGE = ContainerImages.named("mongo");
 
   static MongoDBContainer MONGO_CONTAINER = new MongoDBContainer(MONGO_IMAGE).withReplicaSet();
 
   static {
-    Startables.deepStart(
-        MONGO_CONTAINER, MOCK_SERVER_CONTAINER
-    ).join();
+    MONGO_CONTAINER.start();
   }
 
   @DynamicPropertySource
   static void setProperties(DynamicPropertyRegistry registry) {
-    SERVICES_TO_MOCK.forEach(
-        service -> registry.add("%s.url".formatted(service),
-            () -> "%s/%s/".formatted(MOCK_SERVER_CONTAINER.getEndpoint(), service)));
-
     registry.add("spring.data.mongodb.uri", MONGO_CONTAINER::getReplicaSetUrl);
     registry.add("spring.data.mongodb.ssl.enabled", () -> "false");
-  }
-
-  MockServerClient usingStub() {
-    if (mockServerClient == null) {
-      mockServerClient = new MockServerClient(MOCK_SERVER_CONTAINER.getHost(),
-          MOCK_SERVER_CONTAINER.getServerPort());
-      log.info(
-          "You should be able to find the dashboard here : http://{}:{}/mockserver/dashboard",
-          MOCK_SERVER_CONTAINER.getHost(), MOCK_SERVER_CONTAINER.getServerPort());
-    }
-    return mockServerClient;
-  }
-
-  @AfterEach
-  void tearDown() {
-    usingStub().reset();
   }
 
   NotificationAggregate createNewNotification(String traceId) throws Exception {
