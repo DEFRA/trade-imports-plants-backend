@@ -20,8 +20,6 @@
 
   <properties>
     <java.version>25</java.version>
-    <maven.compiler.source>25</maven.compiler.source>
-    <maven.compiler.target>25</maven.compiler.target>
     <mapstruct.version>1.6.3</mapstruct.version>
     <lombok.version>1.18.48</lombok.version>
     <testcontainers.version>2.0.5</testcontainers.version>
@@ -165,6 +163,22 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
         <executions>
+          <execution>
+            <id>build-tools</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <requireMavenVersion>
+                  <version>[3.9.0,)</version>
+                </requireMavenVersion>
+                <requireJavaVersion>
+                  <version>[${java.version},)</version>
+                </requireJavaVersion>
+              </rules>
+            </configuration>
+          </execution>
           <execution>
             <id>dependency-convergence</id>
             <goals>
@@ -328,8 +342,6 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.16.0</version>
         <configuration>
-          <source>25</source>
-          <target>25</target>
           <annotationProcessorPaths>
             <path>
               <groupId>org.projectlombok</groupId>

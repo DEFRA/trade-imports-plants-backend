@@ -18,7 +18,7 @@ which documents the shared notification-journey platform under
 repository `trade-imports-ins-tests` (its `plants` domain, `tests/plants/`), run against the workspace stack in
 [DEFRA/trade-imports-workspace](https://github.com/DEFRA/trade-imports-workspace).
 
-Integration tests need Failsafe, so run `mvn verify` — `mvn test` skips them.
+Integration tests need Failsafe, so run `./mvnw verify` — `./mvnw test` skips them.
 
 * [Requirements](#requirements)
 * [Docker Compose](#docker-compose)
@@ -30,7 +30,7 @@ Integration tests need Failsafe, so run `mvn verify` — `mvn test` skips them.
 
 ### Requirements
 
-Java 25 (`.java-version`) and Maven.
+Java 25 (`.java-version`). The Maven wrapper (`./mvnw`) downloads the Maven the build uses.
 
 ### Docker Compose
 
@@ -90,7 +90,7 @@ You can use the CDP Terminal to access the environments' MongoDB.
 Run the unit tests with:
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 There are also application-level tests that run a full Spring Boot application backed
@@ -99,10 +99,10 @@ These tests do not use mocking of any sort and read and write from the container
 They need Docker running.
 
 ```bash
-mvn clean verify
+./mvnw clean verify
 ```
 
-`mvn verify` also runs Checkstyle and the JaCoCo coverage check.
+`./mvnw verify` also runs Checkstyle and the JaCoCo coverage check.
 
 ### Running
 
@@ -110,7 +110,7 @@ Run the application against a local MongoDB, with the `local` profile, which tur
 the MongoDB TLS connection that the default profile needs:
 
 ```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
 It serves on port 8091.
