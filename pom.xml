@@ -22,7 +22,6 @@
     <java.version>25</java.version>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
-    <amazon.awssdk.version>2.61.7</amazon.awssdk.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -108,17 +107,6 @@
     </dependency>
 
     <!-- AWS -->
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>cognitoidentity</artifactId>
-      <version>${amazon.awssdk.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>sts</artifactId>
-      <version>${amazon.awssdk.version}</version>
-      <scope>compile</scope>
-    </dependency>
     <dependency>
       <groupId>software.amazon.cloudwatchlogs</groupId>
       <artifactId>aws-embedded-metrics</artifactId>

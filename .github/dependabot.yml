@@ -9,9 +9,25 @@ updates:
     directory: /
     open-pull-requests-limit: 10
 
-    # One rolling PR for every patch and minor bump. Majors match no group, so
-    # Dependabot raises each one on its own.
+    # Dependabot puts a dependency in the first group it matches, so each
+    # coupled set comes before the catch-all. A set takes every update type,
+    # so even a major arrives as one PR for the whole set.
     groups:
+      # httpclient5 is built against one httpcore5 release and fails at
+      # runtime on an older one, and the AWS SDK's apache5-client runs on it.
+      # No repo declares a version for either today: they come from the Spring
+      # Boot parent, so this group raises nothing and only keeps a future
+      # pin's client and core in one pull request. A bad pair goes red through
+      # each service's own build guard and HTTPS-through-proxy integration
+      # test, not through this group.
+      apache-httpcomponents:
+        applies-to: version-updates
+        patterns:
+          - 'org.apache.httpcomponents.client5:*'
+          - 'org.apache.httpcomponents.core5:*'
+
+      # One rolling PR for every other patch and minor bump. Every other major
+      # matches no group, so Dependabot raises each one on its own.
       patch-and-minor:
         applies-to: version-updates
         update-types:
