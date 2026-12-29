@@ -47,8 +47,9 @@
 
 ## Outbound proxy
 
-- CDP sends all egress except database traffic through its proxy. `ProxyConfig` sets the JVM proxy properties and the default `ProxySelector` from `HTTP_PROXY`, so every Java HTTP client uses it.
-- A malformed proxy URL is logged with its user info replaced by `***`, and without the parse exception, because that exception's message quotes the whole URL, credentials included.
+- CDP sends all egress except database traffic through its proxy, named by `HTTP_PROXY`. `ProxyConfig` parses it once, and each HTTP client builder sets the proxy on itself: `RestClientConfig` gives the JDK `HttpClient` its `ProxySelector`. Nothing sets the JVM proxy properties or the default `ProxySelector`, so a client built without the proxy goes direct and `RestClientThroughCdpProxyIT` fails.
+- The proxy routes internal `*.cdp-int.defra.cloud` URLs itself, so no client needs a bypass list.
+- An `HTTP_PROXY` that is set but is not `http://host:port` fails startup: a service that went direct would time out on every call instead. The message replaces any user info with `***`, and the parse exception stands in as its cause without its message, because that message quotes the whole URL, credentials included.
 
 ## Notification content and amendments
 
