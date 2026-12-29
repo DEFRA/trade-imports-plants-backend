@@ -58,6 +58,7 @@ class RestClientThroughCdpProxyIT extends IntegrationBase {
     @Test
     void startup_withHttpProxySet_leavesTheJvmWideProxySettingsUnset() {
         assertThat(List.of("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort"))
+            .isNotEmpty()
             .allSatisfy(property -> assertThat(System.getProperty(property)).as(property).isNull());
         assertThat(ProxySelector.getDefault().select(URI.create("https://" + TARGET_HOST)))
             .containsExactly(Proxy.NO_PROXY);
@@ -67,10 +68,11 @@ class RestClientThroughCdpProxyIT extends IntegrationBase {
     void restClient_httpsCall_asksTheProxyToConnectToTheTargetHost() throws Exception {
         long connectsBefore = connectsToTarget();
 
-        assertThatThrownBy(() -> restClient.get()
-                .uri("https://" + TARGET_HOST + "/health")
-                .retrieve()
-                .toBodilessEntity())
+        RestClient.ResponseSpec healthCall = restClient.get()
+            .uri("https://" + TARGET_HOST + "/health")
+            .retrieve();
+
+        assertThatThrownBy(healthCall::toBodilessEntity)
             .isInstanceOf(RestClientException.class);
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
