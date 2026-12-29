@@ -26,6 +26,62 @@ updates:
           - 'org.apache.httpcomponents.client5:*'
           - 'org.apache.httpcomponents.core5:*'
 
+      # Each AWS SDK artifact is built against the SDK core of the same
+      # release, and Spring Cloud AWS imports its own SDK BOM, which a service
+      # overrides by importing the SDK BOM first. Moving the SDK BOM, an SDK
+      # artifact or the Spring Cloud AWS release train alone leaves a mixed
+      # SDK on the classpath, so they move in one pull request.
+      aws-sdk:
+        applies-to: version-updates
+        patterns:
+          - 'software.amazon.awssdk:*'
+          - 'io.awspring.cloud:*'
+
+      # azure-messaging-servicebus is built against one azure-core,
+      # azure-core-amqp and azure-core-http-netty release, and http-netty runs
+      # on reactor-netty. Moving servicebus without azure-sdk-bom mixes them
+      # on a websocket path only CDP runs, so the whole family moves in one
+      # pull request.
+      azure:
+        applies-to: version-updates
+        patterns:
+          - 'com.azure:*'
+          - 'io.projectreactor.netty:*'
+
+      # Every Testcontainers module must match testcontainers-bom, and the
+      # Floci module is built against one Testcontainers release, so the BOM,
+      # its modules and Floci move in one pull request.
+      testcontainers:
+        applies-to: version-updates
+        patterns:
+          - 'org.testcontainers:*'
+          - 'io.floci:*'
+
+      # shedlock-spring and its lock provider are released together and must
+      # be on the same version.
+      shedlock:
+        applies-to: version-updates
+        patterns:
+          - 'net.javacrumbs.shedlock:*'
+
+      # Spring Cloud supports only the versions of one release train, so
+      # spring-cloud-dependencies and every Spring Cloud starter move in one
+      # pull request. A step to another train is changelog-driven whatever
+      # this says. Spring Cloud AWS, the other train, moves with the aws-sdk
+      # set.
+      spring-cloud:
+        applies-to: version-updates
+        patterns:
+          - 'org.springframework.cloud:*'
+
+      # bcprov, bcpkix and bcutil are released together and call into each
+      # other, so a mix of releases fails at runtime, and every BouncyCastle
+      # artifact a service manages moves in one pull request.
+      bouncycastle:
+        applies-to: version-updates
+        patterns:
+          - 'org.bouncycastle:*'
+
       # One rolling PR for every other patch and minor bump. Every other major
       # matches no group, so Dependabot raises each one on its own.
       patch-and-minor:
@@ -76,6 +132,11 @@ updates:
         versions:
           - '[5.0.0,6.0.0)'
 
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
     # Check for updates on this schedule, local time
     schedule:
       interval: weekly
@@ -97,6 +158,43 @@ updates:
           - 'minor'
         patterns:
           - '*'
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
+    # Check for updates on this schedule, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+  # Update the images Dockerfiles are built from
+  - package-ecosystem: docker
+    directory: /
+    open-pull-requests-limit: 10
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
+    # Check for updates on this schedule, local time
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
+  # Update the images Compose files run
+  - package-ecosystem: docker-compose
+    directory: /
+    open-pull-requests-limit: 10
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
 
     # Check for updates on this schedule, local time
     schedule:
