@@ -24,7 +24,7 @@
     <lombok.version>1.18.48</lombok.version>
     <testcontainers.version>2.0.5</testcontainers.version>
     <tomcat.version>10.1.63</tomcat.version>
-    <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
+    <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <sonar.organization>defra</sonar.organization>
   </properties>
