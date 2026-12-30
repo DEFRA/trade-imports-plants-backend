@@ -13,8 +13,7 @@
 
 ### Dependencies
 
-- `dependency:analyze-only` (execution `declared-dependencies`) runs before the tests and fails the build on a declared dependency nothing uses, or a used one the pom does not declare. A starter is an empty jar that only brings other libraries in, so the check always reports it unused: each starter the service runs on is listed by name in the ignore list, with springdoc's starter and devtools, which bring code in at run time. A starter added to the pom fails the build until it is listed too. The libraries those starters and the ECS encoder bring are ignored when used undeclared. A new library goes in the pom, and only goes in an ignore list when the same holds for it. It skips when `maven.test.skip` is set, because test-scope dependencies would then look unused.
-- No Spring Cloud or BouncyCastle is on the classpath. The `dependency-convergence` Enforcer execution fails on a split httpcomponents, AWS SDK, Spring Cloud, Jackson or BouncyCastle family, and bans `bcprov-jdk18on` older than 1.87, which GHSA-9pwp-9qqc-pr26 and GHSA-qp49-qgx5-5m26 affect, and `bcprov-jdk15on`, so a library that brings one in fails the build.
+- The `dependency-convergence` Enforcer execution fails the build when two paths bring different versions of one Jackson family.
 - `maven-dependency-plugin.version` overrides the 3.8.1 Spring Boot 3.5 manages, because 3.8.1 cannot read Java 25 class files. The plugin element names the property in its `<version>`, so Dependabot sees it and moves it.
 - Each version family takes its version from one property: `testcontainers.version`, `mapstruct.version`, `lombok.version` and `tomcat.version`.
 - `tomcat.version` is Spring Boot's own property, set here to a newer patch on the line Boot 3.5 runs (Tomcat 10.1), because Boot's releases lag the fixes for advisories against Tomcat. Dependabot moves a property only when a dependency in this pom names it, so `dependencyManagement` declares `tomcat-embed-core` with `tomcat.version`; Boot's own management of the other Tomcat artifacts reads the same property. The workspace's `tomcat` dependency set keeps the override on 10.1, since Tomcat 11 needs Spring Boot 4. Moving to Spring Boot 4 removes the override. Netty is not on the classpath, so `netty.version` is not set.
@@ -23,7 +22,7 @@
 ### Test container images
 
 - Each image an integration test starts is named once, in `src/test/resources/containers/<name>.Dockerfile`, a single `FROM` line Dependabot's `docker` ecosystem moves. Tests read it with `ContainerImages.named("<name>")`, and the `containerImageFromDockerfile` Checkstyle rules refuse an image written in Java: a string passed to a container's constructor, `DockerImageName.parse` or `RemoteDockerImage`, and any string shaped like `owner/name:tag`, `owner/name@sha256:…` or `name:latest`, wherever it is. A bare official image such as `"mongo:7.0"` is not caught by shape, because `host:port` strings look the same. `ContainerImagesTest` fails on a missing tag, on `latest`, and on a tag that is only a major or a major and minor, such as `7.0`, because the image behind it changes with each patch release.
-- Mongo runs `7.0.50`, the release the workspace stack runs. Squid runs `6.6-24.04_beta`, the release `latest` pointed at when it was pinned, where `_beta` is Ubuntu's release channel, not a Squid beta. The `7.2-26.04` image does not log the line the tests wait for, so moving to it is a change to the test, not a tag bump.
+- Mongo runs `7.0.50`, the release the workspace stack runs.
 - `compose.yml` runs Floci and Mongo at the releases the workspace stack runs, so Dependabot's `docker-compose` ecosystem moves them with the test images.
 
 ## Default profile test
@@ -45,7 +44,6 @@
 - A MongoDB command counts as a failed call when it errors with anything but a duplicate key, or when its reply reports a `writeConcernError` or a write error other than a duplicate key. A duplicate key is recorded as a success, because the service expects and handles it: a reference number that collides is retried with a new one. Counting it would raise `external.call.failure` while the database is healthy.
 - `external.dependency.available` for MongoDB comes from the driver's server checks, which run every 10 seconds whether or not the service makes a call.
 - `/health` does not check any dependency. CDP restarts a task whose health check fails, so a dependency outage there would restart every task.
-- The `RestClient` and `RestTemplate` beans are configured but nothing calls them, so they have no metrics.
 
 ## Dates and times in MongoDB
 
@@ -72,12 +70,6 @@
 - `GlobalExceptionHandler` handles only application exceptions. Spring's own exceptions, such as a 404 for an unknown path, keep Spring's responses.
 - A request body the parser cannot read answers 400, not 500. The parser message is logged but not returned, because it quotes the submitted value and names internal types.
 - A write against a stale concurrency token answers 409 with code `STALE_CONCURRENCY_TOKEN`. The frontend re-reads and retries on that code.
-
-## Outbound proxy
-
-- CDP sends all egress except database traffic through its proxy, named by `HTTP_PROXY`. `ProxyConfig` parses it once, and each HTTP client builder sets the proxy on itself: `RestClientConfig` gives the JDK `HttpClient` its `ProxySelector`. Nothing sets the JVM proxy properties or the default `ProxySelector`, so a client built without the proxy goes direct and `RestClientThroughCdpProxyIT` fails.
-- The proxy routes internal `*.cdp-int.defra.cloud` URLs itself, so no client needs a bypass list.
-- An `HTTP_PROXY` that is set but is not `http://host:port` fails startup: a service that went direct would time out on every call instead. The message replaces any user info with `***`, and the parse exception stands in as its cause without its message, because that message quotes the whole URL, credentials included.
 
 ## Notification content and amendments
 
