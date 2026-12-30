@@ -12,12 +12,12 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: corretto
           java-version-file: .java-version
@@ -27,7 +27,7 @@ jobs:
         run: mkdir -p ~/.sonar/cache
 
       - name: Cache Sonar Scanner
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.sonar/cache
           key: ${{ runner.os }}-sonar
@@ -35,7 +35,7 @@ jobs:
 
       - name: Build and test
         if: github.actor == 'dependabot[bot]'
-        run: mvn -B -e clean verify
+        run: ./mvnw -B -e clean verify
 
       - name: Build, test, and Sonar analyze
         if: github.actor != 'dependabot[bot]'
@@ -44,10 +44,10 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
         run: |
-          mvn -B -e clean verify sonar:sonar -Dsonar.token="${SONAR_TOKEN}" -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.organization=defra -Dsonar.projectKey=DEFRA_trade-imports-plants-backend -Dsonar.exclusions=**/src/test/** -Dsonar.coverage.exclusions=**/configuration/*Config.java,**/configuration/tls/*.java,**/exceptions/*.java,**/filter/*Filter.java,.github/**
+          ./mvnw -B -e clean verify sonar:sonar -Dsonar.token="${SONAR_TOKEN}" -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.organization=defra -Dsonar.projectKey=DEFRA_trade-imports-plants-backend -Dsonar.exclusions=**/src/test/** -Dsonar.coverage.exclusions=**/configuration/*Config.java,**/configuration/tls/*.java,**/exceptions/*.java,**/filter/*Filter.java,.github/**
 
       - name: Keep the log lines for the log check
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ecs-logs
           path: target/ecs-logs
@@ -60,16 +60,16 @@ jobs:
       contents: read
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Fetch the log lines
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ecs-logs
           path: target/ecs-logs
 
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .github/scripts/.nvmrc
 

@@ -3,6 +3,15 @@
 # file and regenerate. A hand edit here fails `--check`.
 version: 2
 
+multi-ecosystem-groups:
+  # The docker and docker-compose updates below share an image, so they move
+  # together on this schedule, local time.
+  docker-images:
+    schedule:
+      interval: weekly
+      time: '10:30'
+      timezone: 'Europe/London'
+
 updates:
   # Update Maven packages
   - package-ecosystem: maven
@@ -26,6 +35,82 @@ updates:
           - 'org.apache.httpcomponents.client5:*'
           - 'org.apache.httpcomponents.core5:*'
 
+      # Each AWS SDK artifact is built against the SDK core of the same
+      # release, and Spring Cloud AWS imports its own SDK BOM, which a service
+      # overrides by importing the SDK BOM first. Moving the SDK BOM, an SDK
+      # artifact or the Spring Cloud AWS release train alone leaves a mixed
+      # SDK on the classpath, so they move in one pull request.
+      aws-sdk:
+        applies-to: version-updates
+        patterns:
+          - 'software.amazon.awssdk:*'
+          - 'io.awspring.cloud:*'
+
+      # azure-messaging-servicebus is built against one azure-core,
+      # azure-core-amqp and azure-core-http-netty release, and http-netty runs
+      # on reactor-netty. Moving servicebus without azure-sdk-bom mixes them
+      # on a websocket path only CDP runs, so the whole family moves in one
+      # pull request.
+      azure:
+        applies-to: version-updates
+        patterns:
+          - 'com.azure:*'
+          - 'io.projectreactor.netty:*'
+
+      # Every Testcontainers module must match testcontainers-bom, and the
+      # Floci module is built against one Testcontainers release, so the BOM,
+      # its modules and Floci move in one pull request.
+      testcontainers:
+        applies-to: version-updates
+        patterns:
+          - 'org.testcontainers:*'
+          - 'io.floci:*'
+
+      # shedlock-spring and its lock provider are released together and must
+      # be on the same version.
+      shedlock:
+        applies-to: version-updates
+        patterns:
+          - 'net.javacrumbs.shedlock:*'
+
+      # Spring Cloud supports only the versions of one release train, so
+      # spring-cloud-dependencies and every Spring Cloud starter move in one
+      # pull request. A step to another train is changelog-driven whatever
+      # this says. Spring Cloud AWS, the other train, moves with the aws-sdk
+      # set.
+      spring-cloud:
+        applies-to: version-updates
+        patterns:
+          - 'org.springframework.cloud:*'
+
+      # bcprov, bcpkix and bcutil are released together and call into each
+      # other, so a mix of releases fails at runtime, and every BouncyCastle
+      # artifact a service manages moves in one pull request.
+      bouncycastle:
+        applies-to: version-updates
+        patterns:
+          - 'org.bouncycastle:*'
+
+      # A service overrides the Tomcat release the Spring Boot parent manages
+      # to take security fixes before Boot does. Every Tomcat artifact is
+      # released together on one version, and Spring Boot 3.5 supports only
+      # Tomcat 10.1, so the override moves as one pull request and stays on
+      # 10.1.
+      tomcat:
+        applies-to: version-updates
+        patterns:
+          - 'org.apache.tomcat.embed:*'
+          - 'org.apache.tomcat:*'
+
+      # A service with Netty overrides the release the Spring Boot parent
+      # manages to take security fixes before Boot does. Every Netty artifact
+      # is released together on one version, and Spring Boot 3.5 manages Netty
+      # 4.1, so the override moves as one pull request and stays on 4.1.
+      netty:
+        applies-to: version-updates
+        patterns:
+          - 'io.netty:*'
+
       # One rolling PR for every other patch and minor bump. Every other major
       # matches no group, so Dependabot raises each one on its own.
       patch-and-minor:
@@ -36,9 +121,22 @@ updates:
         patterns:
           - '*'
 
-    # A held package stays at its current version: Dependabot does not propose
-    # the versions it breaks, security fixes among them.
+    # A set with a line stays on it: Dependabot proposes only that line's
+    # releases, security fixes among them. A held package stays at its current
+    # version: Dependabot does not propose the versions it breaks, security
+    # fixes among them.
     ignore:
+      # tomcat stays on 10.1
+      - dependency-name: 'org.apache.tomcat.embed:*'
+        versions:
+          - '[10.2,)'
+      - dependency-name: 'org.apache.tomcat:*'
+        versions:
+          - '[10.2,)'
+      # netty stays on 4.1
+      - dependency-name: 'io.netty:*'
+        versions:
+          - '[4.2,)'
       # held: org.springdoc:springdoc-openapi-starter-webmvc-ui, since 2026-11-27
       # springdoc-openapi 3 needs Spring Boot 4, and the Java services run
       # Spring Boot 3.5. Hold it until EUDPA-852 moves them to Spring Boot 4.
@@ -63,24 +161,81 @@ updates:
       - dependency-name: 'org.springframework.boot:spring-boot-starter-parent'
         versions:
           - '[4.0.0,5.0.0)'
-      # held: org.springframework.cloud:spring-cloud-starter-openfeign, since 2026-11-30
-      # spring-cloud-starter-openfeign 5 needs Spring Boot 4, which waits on
-      # EUDPA-852
-      # Failing test: E2E Tests on Dependabot's spring-cloud-starter-openfeign
-      # 5.1.0 pull requests
-      # Lift it with tim deps lift when a newer
-      # org.springframework.cloud:spring-cloud-starter-openfeign or
-      # org.springframework.boot:spring-boot-starter-parent clears it.
-      # https://github.com/DEFRA/trade-imports-stub/pull/46
-      - dependency-name: 'org.springframework.cloud:spring-cloud-starter-openfeign'
-        versions:
-          - '[5.0.0,6.0.0)'
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
 
     # Check for updates on this schedule, local time
     schedule:
       interval: weekly
       time: '10:30'
       timezone: 'Europe/London'
+
+  # Update npm packages
+  - package-ecosystem: npm
+    directory: /.github/scripts
+    open-pull-requests-limit: 10
+
+    groups:
+      # One rolling PR for every other patch and minor bump. Majors match no
+      # group, so Dependabot raises each one on its own: they are the
+      # likeliest to break, and the nightly job reads their changelogs before
+      # merging.
+      patch-and-minor:
+        applies-to: version-updates
+        update-types:
+          - 'patch'
+          - 'minor'
+        patterns:
+          - '*'
+
+    # The nightly job moves these sets in every repo at once, on one branch
+    # name, so Dependabot proposes no version update for them. It still raises
+    # security updates, because each entry names every version update type.
+    ignore:
+      # playwright
+      # The frontends record traces that the tests repo and tim read, and a
+      # trace from one Playwright version will not open in another, so every
+      # repo moves to the same version on one branch name.
+      - dependency-name: 'playwright'
+        update-types:
+          - 'version-update:semver-major'
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+      - dependency-name: 'playwright-core'
+        update-types:
+          - 'version-update:semver-major'
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+      - dependency-name: '@playwright/*'
+        update-types:
+          - 'version-update:semver-major'
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+      # govuk-frontend
+      # Its minors ship new components, deprecations and visual changes that
+      # green CI cannot prove were applied, so every version goes through the
+      # govuk-upgrade skill, one version at a time, across every frontend.
+      - dependency-name: 'govuk-frontend'
+        update-types:
+          - 'version-update:semver-major'
+          - 'version-update:semver-minor'
+          - 'version-update:semver-patch'
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
+    # Check for updates on this schedule, local time
+    schedule:
+      interval: daily
+      time: '10:30'
+      timezone: 'Europe/London'
+
+    versioning-strategy: increase
 
   # Update GitHub Actions
   - package-ecosystem: github-actions
@@ -98,8 +253,47 @@ updates:
         patterns:
           - '*'
 
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
     # Check for updates on this schedule, local time
     schedule:
       interval: weekly
       time: '10:30'
       timezone: 'Europe/London'
+
+  # Update the images Dockerfiles are built from
+  - package-ecosystem: docker
+    directories:
+      - '/'
+      - '/src/test/resources/containers'
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
+    # An image is written in both Dockerfiles and Compose files, so both
+    # updates join one group and one pull request moves every image, on the
+    # group schedule.
+    multi-ecosystem-group: docker-images
+    patterns:
+      - '*'
+
+  # Update the images Compose files run
+  - package-ecosystem: docker-compose
+    directory: /
+
+    # Wait 7 days after a release before proposing it, so a broken release is
+    # usually withdrawn first.
+    cooldown:
+      default-days: 7
+
+    # An image is written in both Dockerfiles and Compose files, so both
+    # updates join one group and one pull request moves every image, on the
+    # group schedule.
+    multi-ecosystem-group: docker-images
+    patterns:
+      - '*'

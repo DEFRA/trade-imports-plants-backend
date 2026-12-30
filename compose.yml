@@ -2,7 +2,7 @@ services:
   # floci is a replacement for localstack. It emulates AWS resources (sqs, sns, s3 etc) for local development
   # See: https://floci.io for more details
   floci:
-    image: hectorvent/floci:latest-aws
+    image: floci/floci:2.7.0
     ports:
       - '4566:4566'
     env_file:
@@ -12,7 +12,12 @@ services:
     volumes:
       - ./compose/floci/start.d:/etc/floci/init/start.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 4566 || exit 1"]
+      # The floci image ships bash but no nc, curl or wget, so the probe uses bash's /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - '-c'
+        - 'exec 3<>/dev/tcp/127.0.0.1/4566 && printf "GET /_floci/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && read -r status <&3 && [[ "$$status" == *" 200"* ]]'
       interval: 5s
       timeout: 5s
       retries: 10
@@ -21,7 +26,7 @@ services:
       - cdp-tenant
 
   mongodb:
-    image: mongo:7.0.28
+    image: mongo:7.0.50
     networks:
       - cdp-tenant
     ports:

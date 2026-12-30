@@ -27,8 +27,6 @@ cdp:
   service-version: ${SERVICE_VERSION:0.0.0-local}
   tracing:
     header-name: ${TRACING_HEADER:x-cdp-request-id}
-  proxy:
-    url: ${HTTP_PROXY:}
 
 aws:
   emf:

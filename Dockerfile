@@ -1,24 +1,27 @@
 ﻿# Multi-stage Dockerfile for Trade Imports Plants Backend
-# Uses Amazon Corretto 25 (matches project configuration)
+
+################################################################################
+# Base image for every stage. Keep its major in step with .java-version
+# and <java.version> in pom.xml.
+# Dependabot moves the tag here, the only image line it reads in this file.
+################################################################################
+FROM amazoncorretto:25.0.5-alpine3.24 AS corretto
 
 ################################################################################
 # Stage 1: Build
-# - Full JDK for compilation
-# - Run tests
+# - Full JDK for compilation, Maven from the wrapper
 # - Create executable JAR
 ################################################################################
-FROM amazoncorretto:25-alpine AS build
+FROM corretto AS build
 
 WORKDIR /build
 
-# Install Maven
-RUN apk add --no-cache maven
-
-# Copy pom.xml first for dependency caching
-COPY pom.xml .
+# Copy the wrapper and pom.xml first for dependency caching
+COPY mvnw pom.xml ./
+COPY .mvn ./.mvn
 
 # Download dependencies (cached layer if pom.xml unchanged)
-RUN mvn dependency:go-offline -B
+RUN ./mvnw dependency:go-offline -B
 
 # Copy source code
 COPY src ./src
@@ -27,17 +30,18 @@ COPY config ./config
 # Build without running tests
 # Tests are run separately in CI/CD pipeline and locally
 # (Testcontainers requires Docker, which isn't available inside Docker build)
-RUN mvn clean package -DskipTests -B
+RUN ./mvnw clean package -DskipTests -B
 
 ################################################################################
 # Stage 2: Development (run pre-built JAR)
 # - Includes development tools
 # - For local development with docker compose
 ################################################################################
-FROM amazoncorretto:25-alpine AS development
+FROM corretto AS development
 
 WORKDIR /app
 
+# UTC container clock — the JVM inherits it as ZoneId.systemDefault()
 ENV TZ=UTC
 
 # Install curl and bash for development
@@ -61,32 +65,34 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 
 ################################################################################
 # Stage 3: Dev-run (Maven source mount)
-# - Maven present; no pre-built JAR
+# - Maven wrapper present; no pre-built JAR
 # - Mount src/ from host; docker/dev-run.sh recompiles on save and Spring Boot
 #   DevTools restarts the running context, so .java edits hot-reload with no
 #   image rebuild or container bounce
-# - Usage: make docker-compose-dev (backend variant)
+# - Usage: tim docker dev
 ################################################################################
-FROM amazoncorretto:25-alpine AS dev-run
+FROM corretto AS dev-run
 
 WORKDIR /app
 
+# UTC container clock — the JVM inherits it as ZoneId.systemDefault()
 ENV TZ=UTC
 
-# Maven + curl for healthcheck; bash for the dev-run entrypoint
-RUN apk add --no-cache maven curl bash
+# curl for healthcheck; bash for the dev-run entrypoint
+RUN apk add --no-cache curl bash
 
-# Reuse the fully-warmed Maven cache from the build stage. The build stage runs
-# mvn clean package which downloads all deps including optional transitives that
-# dependency:go-offline misses (e.g. nimbus-jose-jwt's optional spring-security-crypto).
+# Reuse the fully-warmed Maven cache and the wrapper's Maven from the build
+# stage. mvn clean package downloads every dependency the build needs,
+# including those dependency:go-offline misses.
 COPY --from=build /root/.m2 /root/.m2
-COPY pom.xml .
+COPY mvnw pom.xml ./
+COPY .mvn ./.mvn
 
 # Source is volume-mounted at runtime; copy here only so the image builds
 COPY src ./src
 COPY config ./config
 
-# Hot-reload entrypoint: mtime-poll compile loop + `mvn spring-boot:run`
+# Hot-reload entrypoint: mtime-poll compile loop + `./mvnw spring-boot:run`
 COPY docker/dev-run.sh /usr/local/bin/dev-run.sh
 RUN chmod +x /usr/local/bin/dev-run.sh
 
@@ -102,10 +108,11 @@ CMD ["dev-run.sh"]
 # - Minimal runtime image
 # - Meets all CDP platform requirements
 ################################################################################
-FROM amazoncorretto:25-alpine AS production
+FROM corretto AS production
 
 WORKDIR /app
 
+# UTC container clock — the JVM inherits it as ZoneId.systemDefault()
 ENV TZ=UTC
 
 # CDP PLATFORM REQUIREMENTS:
