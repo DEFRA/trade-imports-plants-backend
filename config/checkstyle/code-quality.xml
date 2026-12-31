@@ -12,6 +12,11 @@
   </module>
 
   <module name="SuppressionSingleFilter">
+    <property name="id" value="noJackson2DataBinding"/>
+    <property name="files" value="[\\/]metrics[\\/]CapturingEmfEnvironment\.java$"/>
+  </module>
+
+  <module name="SuppressionSingleFilter">
     <property name="id" value="noThreadWaitInTests"/>
     <property name="files" value="[\\/]src[\\/]main[\\/]"/>
   </module>
@@ -39,6 +44,12 @@
       <property name="format" value="@DisplayName\(.*(EUDPA-\d+|\b(c|cv|d|q|inc|req)-\d{3}\b|Design Release|DR2\.?1|\bRuled\b|real service)"/>
       <property name="ignoreComments" value="true"/>
       <property name="message" value="Test titles must not carry ticket keys, backlog or ruling ids, release names or session words."/>
+    </module>
+
+    <module name="IllegalImport">
+      <property name="id" value="noJackson2DataBinding"/>
+      <property name="illegalPkgs" value="com.fasterxml.jackson.databind, com.fasterxml.jackson.core"/>
+      <message key="import.illegal" value="Import ''{0}'' from tools.jackson. Jackson 3 ignores Jackson 2 annotations and Spring Boot supplies only Jackson 3 mappers."/>
     </module>
 
     <module name="MethodName">
