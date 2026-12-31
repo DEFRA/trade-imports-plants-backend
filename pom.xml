@@ -8,7 +8,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.16</version>
+    <version>4.1.4</version>
     <relativePath/>
   </parent>
 
@@ -16,41 +16,21 @@
   <artifactId>trade-imports-plants-backend</artifactId>
   <version>0.1.0</version>
   <name>Trade Imports Plants Backend</name>
-  <description>Trade Imports Plants Backend - Spring Boot 3.5 with Java 25</description>
+  <description>Trade Imports Plants Backend - Spring Boot 4.1 with Java 25</description>
 
   <properties>
     <java.version>25</java.version>
     <mapstruct.version>1.6.3</mapstruct.version>
     <lombok.version>1.18.48</lombok.version>
-    <testcontainers.version>2.0.5</testcontainers.version>
-    <tomcat.version>10.1.63</tomcat.version>
-    <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <sonar.organization>defra</sonar.organization>
   </properties>
-
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.apache.tomcat.embed</groupId>
-        <artifactId>tomcat-embed-core</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.testcontainers</groupId>
-        <artifactId>testcontainers-bom</artifactId>
-        <version>${testcontainers.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
 
   <dependencies>
     <!-- Spring Boot Starters -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-web</artifactId>
+      <artifactId>spring-boot-starter-webmvc</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -66,11 +46,12 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-aop</artifactId>
+      <artifactId>spring-boot-starter-aspectj</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.retry</groupId>
       <artifactId>spring-retry</artifactId>
+      <version>2.0.13</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -92,7 +73,7 @@
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>2.10.3</version>
+      <version>3.2.0</version>
     </dependency>
 
     <!-- Logging: ECS Format -->
@@ -117,7 +98,12 @@
     <!-- Testing -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
+      <artifactId>spring-boot-starter-webmvc-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-restclient</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -197,6 +183,10 @@
                     <include>com.fasterxml.jackson.datatype:*</include>
                     <include>com.fasterxml.jackson.module:*</include>
                     <include>com.fasterxml.jackson.dataformat:*</include>
+                    <include>tools.jackson.core:*</include>
+                    <include>tools.jackson.datatype:*</include>
+                    <include>tools.jackson.module:*</include>
+                    <include>tools.jackson.dataformat:*</include>
                   </includes>
                 </dependencyConvergence>
               </rules>
@@ -207,7 +197,6 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
-        <version>${maven-dependency-plugin.version}</version>
         <executions>
           <execution>
             <id>dependency-paths</id>
