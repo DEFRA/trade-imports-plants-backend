@@ -1,10 +1,10 @@
 package uk.gov.defra.trade.imports.plants.configuration;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.core.Version;
-import com.fasterxml.jackson.databind.Module;
 import java.time.LocalDate;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.Version;
+import tools.jackson.databind.JacksonModule;
 
 /**
  * Makes JSON binding of every {@link LocalDate} strict, so a date-only field accepts
@@ -19,12 +19,12 @@ import org.springframework.stereotype.Component;
  * <p>The override is set for the type rather than with {@code @JsonFormat} on each field, so a
  * future {@code LocalDate} field cannot forget it. {@code Instant} binding is untouched.
  *
- * <p>This is a {@code Module} bean because Spring Boot registers every one with the
- * auto-configured {@code ObjectMapper}, including in {@code @WebMvcTest} slices, which do not
+ * <p>This is a {@code JacksonModule} bean because Spring Boot registers every one with the
+ * auto-configured {@code JsonMapper}, including in {@code @WebMvcTest} slices, which do not
  * load {@code @Configuration} classes.
  */
 @Component
-public class StrictLocalDateModule extends Module {
+public class StrictLocalDateModule extends JacksonModule {
 
     @Override
     public String getModuleName() {

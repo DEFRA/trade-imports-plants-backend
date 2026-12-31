@@ -1,7 +1,7 @@
 package uk.gov.defra.trade.imports.plants.notification;
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.time.Instant;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Interface projection backing {@code GET /notifications?…} — the dashboard list row.

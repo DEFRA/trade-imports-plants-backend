@@ -2,7 +2,6 @@ package uk.gov.defra.trade.imports.plants.filter;
 
 import static uk.gov.defra.trade.imports.plants.filter.AdminNotificationRoutes.pathWithinApplication;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 import uk.gov.defra.trade.imports.plants.exceptions.ProblemDetailsFactory;
 import uk.gov.defra.trade.imports.plants.logging.LogFields;
 
@@ -37,7 +37,7 @@ public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
     private static final URI TYPE_BAD_REQUEST =
         URI.create("https://api.cdp.defra.cloud/problems/bad-request");
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -75,7 +75,7 @@ public class TraderOrganisationHeaderFilter extends OncePerRequestFilter {
             HttpStatus.BAD_REQUEST, TYPE_BAD_REQUEST, "Bad Request", detail);
         response.setStatus(HttpStatus.BAD_REQUEST.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getOutputStream().write(objectMapper.writeValueAsBytes(problem));
+        response.getOutputStream().write(jsonMapper.writeValueAsBytes(problem));
     }
 
 }
