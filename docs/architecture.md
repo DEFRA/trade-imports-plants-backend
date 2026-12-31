@@ -13,10 +13,12 @@
 
 ### Dependencies
 
-- The `dependency-convergence` Enforcer execution fails the build when two paths bring different versions of one Jackson family.
-- `maven-dependency-plugin.version` overrides the 3.8.1 Spring Boot 3.5 manages, because 3.8.1 cannot read Java 25 class files. The plugin element names the property in its `<version>`, so Dependabot sees it and moves it.
-- Each version family takes its version from one property: `testcontainers.version`, `mapstruct.version`, `lombok.version` and `tomcat.version`.
-- `tomcat.version` is Spring Boot's own property, set here to a newer patch on the line Boot 3.5 runs (Tomcat 10.1), because Boot's releases lag the fixes for advisories against Tomcat. Dependabot moves a property only when a dependency in this pom names it, so `dependencyManagement` declares `tomcat-embed-core` with `tomcat.version`; Boot's own management of the other Tomcat artifacts reads the same property. The workspace's `tomcat` dependency set keeps the override on 10.1, since Tomcat 11 needs Spring Boot 4. Moving to Spring Boot 4 removes the override. Netty is not on the classpath, so `netty.version` is not set.
+- The service runs on Spring Boot 4.1. Boot manages Jackson 3 (`tools.jackson`), Tomcat 11, Testcontainers 2 and `maven-dependency-plugin`, and the pom overrides none of them. Netty is not on the classpath.
+- The `dependency-convergence` Enforcer execution fails the build when two paths bring different versions of one Jackson 2 or Jackson 3 family.
+- Each version family takes its version from one property: `mapstruct.version` and `lombok.version`.
+- `spring-retry` carries its own version, because Spring Boot 4 no longer manages it. `CommitRetryingMongoTransactionManager` uses it.
+- Jackson 2 (`com.fasterxml.jackson`) is still on the compile classpath, through `aws-embedded-metrics` and springdoc, so an old import compiles and silently bypasses Boot's mapper settings. The `noJackson2DataBinding` Checkstyle rule refuses imports from `com.fasterxml.jackson.databind` and `com.fasterxml.jackson.core`. `com.fasterxml.jackson.annotation` is the package Jackson 3 reads too, so it stays allowed. `CapturingEmfEnvironment` is exempt, because the metrics library's `serialize()` still throws Jackson 2's exception.
+- `src/lombok.config` sets `lombok.jacksonized.jacksonVersion += 3`, so `@Jacksonized` builders carry Jackson 3's `@JsonPOJOBuilder`. Without it Jackson 3 cannot build `SaveNotificationDto` or `ActorRequest` and saves answer 500. The file sits under `src` because the Dockerfile copies `src` but not the repository root, and builds with `-DskipTests`: a file at the root would pass `verify` and ship a broken image.
 - Publish submits the resolved Maven tree to GitHub's dependency graph, so Dependabot alerts cover transitive dependencies.
 
 ### Test container images
@@ -63,7 +65,8 @@
 ## JSON serialisation
 
 - `spring.jackson.serialization.fail-on-empty-beans` is `false` because the `Notification` content sub-object has no fields until the plants data model is agreed, and Jackson refuses to serialise a bean with no properties by default. Remove the setting once `Notification` carries fields.
-- `spring.jackson.serialization.write-dates-as-timestamps` is pinned to `false`, the Spring Boot default, so it cannot change by accident. Turned on, it would serialise an `Instant` as a decimal epoch and a `LocalDate` as a `[year, month, day]` array instead of ISO-8601 strings, which would break the API contract without any error.
+- `spring.jackson.use-jackson2-defaults` keeps Jackson 2's reading and writing defaults for Boot's mapper: text after the JSON body is ignored, a missing primitive reads as its default, and properties keep their declared order. It turns off `detect-parameter-names`, which Spring Boot otherwise sets, so `application.yml` turns it back on. It also turns the empty-bean check back on, which is why `fail-on-empty-beans: false` stays.
+- Dates are written as ISO-8601 strings: Spring Boot turns Jackson's `WRITE_DATES_AS_TIMESTAMPS` off, and Jackson 3 has no such serialization feature to set. `NotificationIT` proves an `Instant` is written as text.
 
 ## Error responses
 
