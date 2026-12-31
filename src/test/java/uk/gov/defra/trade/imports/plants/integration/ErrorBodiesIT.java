@@ -22,8 +22,6 @@ import uk.gov.defra.trade.imports.plants.testsupport.JsonBodies;
 
 class ErrorBodiesIT extends IntegrationBase {
 
-    private static final String UNKNOWN_REFERENCE = "GBN-HRP-26-ABC123";
-
     @Autowired
     private TestRestTemplate restTemplate;
 
@@ -102,7 +100,9 @@ class ErrorBodiesIT extends IntegrationBase {
 
     @Test
     void submitOfAnUnknownReference_shouldAnswerTheNotFoundProblem() throws Exception {
-        mockMvc.perform(withOrganisation(post("/notifications/{referenceNumber}/submit", UNKNOWN_REFERENCE), ORGANISATION_ID)
+        String unknownReference = "GBN-HRP-26-ABC123";
+
+        mockMvc.perform(withOrganisation(post("/notifications/{referenceNumber}/submit", unknownReference), ORGANISATION_ID)
                 .header(traceIdHeader, "trace-404"))
             .andExpect(status().isNotFound())
             .andExpect(content().json("""
@@ -136,6 +136,27 @@ class ErrorBodiesIT extends IntegrationBase {
                   "traceId": "trace-403"
                 }
                 """.formatted(created.getReferenceNumber(), OTHER_ORGANISATION_ID), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void replaceWithoutAConcurrencyToken_shouldAnswerTheBadRequestProblemNamingTheInstance() throws Exception {
+        NotificationAggregate created = createNewNotification("trace-setup");
+
+        mockMvc.perform(withOrganisation(put("/notifications/{referenceNumber}", created.getReferenceNumber()), ORGANISATION_ID)
+                .header(traceIdHeader, "trace-bad-request")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"notification\":{}}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().json("""
+                {
+                  "type": "https://api.cdp.defra.cloud/problems/bad-request",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "concurrencyToken is required to replace a notification",
+                  "instance": "/notifications/%s",
+                  "traceId": "trace-bad-request"
+                }
+                """.formatted(created.getReferenceNumber()), JsonCompareMode.STRICT));
     }
 
     @Test

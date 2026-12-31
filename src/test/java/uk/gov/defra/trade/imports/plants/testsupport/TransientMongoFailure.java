@@ -9,7 +9,6 @@ import org.bson.BsonDouble;
 import org.bson.BsonInt32;
 import org.bson.BsonString;
 
-/** Commit failures in the shape MongoDB really produces them. */
 public final class TransientMongoFailure {
 
     private TransientMongoFailure() {
