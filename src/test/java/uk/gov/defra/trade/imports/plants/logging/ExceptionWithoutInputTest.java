@@ -2,15 +2,15 @@ package uk.gov.defra.trade.imports.plants.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 class ExceptionWithoutInputTest {
 
   @Test
   void standingInFor_shouldCarryTheFixedMessageNamingTheOriginalClass_keepItsFrames_andHaveNoCause() {
-    JsonProcessingException original = quotingAName();
+    JacksonException original = quotingAName();
 
     ExceptionWithoutInput standIn = ExceptionWithoutInput.standingInFor(original);
 
@@ -21,11 +21,11 @@ class ExceptionWithoutInputTest {
     assertThat(standIn.getCause()).isNull();
   }
 
-  private static JsonProcessingException quotingAName() {
+  private static JacksonException quotingAName() {
     try {
-      new ObjectMapper().readTree("Alice Example is not JSON");
+      JsonMapper.builder().build().readTree("Alice Example is not JSON");
       throw new AssertionError("The body should not parse");
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       assertThat(e.getMessage()).contains("Alice");
       return e;
     }

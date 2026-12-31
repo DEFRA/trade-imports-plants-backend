@@ -9,12 +9,12 @@ import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTe
 import static uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport.withOrganisation;
 
 import ch.qos.logback.classic.Level;
-import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.trade.imports.plants.filter.RequestTracingFilter;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
 import uk.gov.defra.trade.imports.plants.testsupport.FailingHealthCheckConfig;
@@ -40,14 +40,14 @@ class EcsLoggingIT extends IntegrationBase {
     JsonNode logJson = console.firstJsonLine(EcsLoggingIT::isRequestLine);
 
     assertThat(logJson.has("@timestamp")).isTrue();
-    assertThat(logJson.path("log.level").asText()).isEqualTo("DEBUG");
+    assertThat(logJson.path("log.level").asString()).isEqualTo("DEBUG");
     assertThat(logJson.has("message")).isTrue();
-    assertThat(logJson.path("trace").path("id").asText()).isEqualTo("test-trace-123");
-    assertThat(logJson.path("http").path("request").path("method").asText()).isEqualTo("GET");
-    assertThat(logJson.path("url").path("path").asText()).isEqualTo(notificationsPath);
-    assertThat(logJson.path("tenant").path("id").asText()).isEqualTo(ORGANISATION_ID);
-    assertThat(logJson.path("log").path("logger").asText()).isNotBlank();
-    assertThat(logJson.path("process").path("thread").path("name").asText()).isNotBlank();
+    assertThat(logJson.path("trace").path("id").asString()).isEqualTo("test-trace-123");
+    assertThat(logJson.path("http").path("request").path("method").asString()).isEqualTo("GET");
+    assertThat(logJson.path("url").path("path").asString()).isEqualTo(notificationsPath);
+    assertThat(logJson.path("tenant").path("id").asString()).isEqualTo(ORGANISATION_ID);
+    assertThat(logJson.path("log").path("logger").asString()).isNotBlank();
+    assertThat(logJson.path("process").path("thread").path("name").asString()).isNotBlank();
     assertThat(logJson.has("service.name")).isTrue();
     assertThat(logJson.has("service.version")).isTrue();
     assertThat(logJson.has("trace.id")).isFalse();
@@ -68,10 +68,10 @@ class EcsLoggingIT extends IntegrationBase {
             });
 
     assertThat(
-            console.firstJsonLine(EcsLoggingIT::isRequestLine).path("url").path("path").asText())
+            console.firstJsonLine(EcsLoggingIT::isRequestLine).path("url").path("path").asString())
         .isEqualTo("/actuator/info");
     assertThat(console.jsonLines())
-        .noneMatch(line -> line.path("url").path("path").asText().contains("/health"));
+        .noneMatch(line -> line.path("url").path("path").asString().contains("/health"));
   }
 
   @Test
@@ -126,12 +126,12 @@ class EcsLoggingIT extends IntegrationBase {
               });
 
       assertThat(console.jsonLines())
-          .extracting(line -> line.path("url").path("path").asText())
+          .extracting(line -> line.path("url").path("path").asString())
           .contains("/actuator/info");
       assertThat(console.jsonLines())
-          .filteredOn(line -> line.path("url").path("path").asText().equals("/health"))
+          .filteredOn(line -> line.path("url").path("path").asString().equals("/health"))
           .extracting(
-              line -> line.path("log.level").asText(), line -> line.path("message").asText())
+              line -> line.path("log.level").asString(), line -> line.path("message").asString())
           .containsExactly(tuple("WARN", "Health check failed"));
     }
   }

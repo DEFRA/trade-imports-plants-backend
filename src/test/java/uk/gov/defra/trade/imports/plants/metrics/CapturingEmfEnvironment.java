@@ -3,8 +3,6 @@ package uk.gov.defra.trade.imports.plants.metrics;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.isDocumentFor;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -12,10 +10,12 @@ import software.amazon.cloudwatchlogs.emf.environment.Environment;
 import software.amazon.cloudwatchlogs.emf.logger.MetricsLogger;
 import software.amazon.cloudwatchlogs.emf.model.MetricsContext;
 import software.amazon.cloudwatchlogs.emf.sinks.ISink;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 public class CapturingEmfEnvironment implements Environment {
 
-  private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+  private static final JsonMapper JSON_MAPPER = JsonMapper.builder().build();
 
   private final List<String> serialised = new ArrayList<>();
 
@@ -32,11 +32,7 @@ public class CapturingEmfEnvironment implements Environment {
   }
 
   private static JsonNode parse(String document) {
-    try {
-      return OBJECT_MAPPER.readTree(document);
-    } catch (JsonProcessingException e) {
-      throw new IllegalStateException(e);
-    }
+    return JSON_MAPPER.readTree(document);
   }
 
   @Override

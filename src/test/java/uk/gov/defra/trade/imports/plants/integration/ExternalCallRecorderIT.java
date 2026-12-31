@@ -10,7 +10,6 @@ import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.b
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.durationSampleCount;
 import static uk.gov.defra.trade.imports.plants.testsupport.ExternalCallMeters.failureTotal;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.function.Predicate;
 import org.bson.Document;
@@ -20,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
 
 class ExternalCallRecorderIT extends IntegrationBase {
@@ -75,9 +75,9 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode insert = console.firstJsonLine(withAction("mongodb/insert"));
 
-    assertThat(insert.path("trace").path("id").asText()).isEqualTo("trace-from-the-caller");
-    assertThat(insert.path("event").path("category").asText()).isEqualTo("external-call");
-    assertThat(insert.path("event").path("outcome").asText()).isEqualTo("success");
+    assertThat(insert.path("trace").path("id").asString()).isEqualTo("trace-from-the-caller");
+    assertThat(insert.path("event").path("category").asString()).isEqualTo("external-call");
+    assertThat(insert.path("event").path("outcome").asString()).isEqualTo("success");
     assertThat(insert.path("event").path("duration").isIntegralNumber()).isTrue();
   }
 
@@ -90,10 +90,10 @@ class ExternalCallRecorderIT extends IntegrationBase {
 
     JsonNode failedFind = console.firstJsonLine(withAction("mongodb/find"));
 
-    assertThat(failedFind.path("event").path("outcome").asText()).isEqualTo("failure");
-    assertThat(failedFind.path("error.type").asText())
+    assertThat(failedFind.path("event").path("outcome").asString()).isEqualTo("failure");
+    assertThat(failedFind.path("error.type").asString())
         .isEqualTo("com.mongodb.MongoCommandException");
-    assertThat(failedFind.path("error.message").asText()).contains("$notAnOperator");
+    assertThat(failedFind.path("error.message").asString()).contains("$notAnOperator");
     assertThat(failedFind.has("error.stack_trace")).isFalse();
   }
 
@@ -103,6 +103,6 @@ class ExternalCallRecorderIT extends IntegrationBase {
   }
 
   private static Predicate<JsonNode> withAction(String action) {
-    return line -> action.equals(line.path("event").path("action").asText());
+    return line -> action.equals(line.path("event").path("action").asString());
   }
 }

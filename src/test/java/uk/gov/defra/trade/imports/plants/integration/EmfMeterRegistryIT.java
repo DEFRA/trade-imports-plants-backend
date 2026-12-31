@@ -6,7 +6,6 @@ import static uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole.capt
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.isDocumentFor;
 import static uk.gov.defra.trade.imports.plants.testsupport.EmfDocuments.namespaceOf;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
@@ -17,6 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.databind.JsonNode;
 import uk.gov.defra.trade.imports.plants.metrics.EmfMeterRegistry;
 import uk.gov.defra.trade.imports.plants.testsupport.CapturedConsole;
 
@@ -70,7 +70,7 @@ class EmfMeterRegistryIT extends IntegrationBase {
 
     JsonNode document = console.firstJsonLine(isEmfDocumentForCallDuration());
     assertThat(namespaceOf(document)).isEqualTo("trade-imports-plants-backend");
-    assertThat(document.path("dependency").asText()).isEqualTo("mongodb");
+    assertThat(document.path("dependency").asString()).isEqualTo("mongodb");
   }
 
   @ParameterizedTest
