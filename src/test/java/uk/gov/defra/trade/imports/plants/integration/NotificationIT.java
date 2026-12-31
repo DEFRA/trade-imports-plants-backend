@@ -321,6 +321,17 @@ class NotificationIT extends IntegrationBase {
     }
 
     @Test
+    void post_shouldIgnoreTextAfterTheJson() throws Exception {
+        mockMvc.perform(post("/notifications")
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"notification\":{}} trailing text"))
+            .andExpect(status().isOk());
+
+        assertThat(notificationRepository.count()).isOne();
+    }
+
+    @Test
     void softDelete_shouldRemoveTheNotificationFromTheDashboardList() throws Exception {
         NotificationAggregate created = createNewNotification(TRACE_ID);
         mockMvc.perform(get("/notifications")
