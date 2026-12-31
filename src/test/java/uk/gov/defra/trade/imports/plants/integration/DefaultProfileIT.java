@@ -6,6 +6,7 @@ import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -57,6 +58,9 @@ class DefaultProfileIT {
     @Autowired
     private MongoTemplate mongoTemplate;
 
+    @Autowired
+    private ApplicationContext applicationContext;
+
     @Test
     void startsWithNoProfileActive() {
         assertThat(environment.getActiveProfiles()).isEmpty();
@@ -67,5 +71,16 @@ class DefaultProfileIT {
         Document reply = mongoTemplate.executeCommand(new Document("ping", 1));
 
         assertThat(reply.get("ok", Number.class).intValue()).isEqualTo(1);
+    }
+
+    @Test
+    void usesTheConfiguredDatabaseWhenOnlyTheMongoUriIsSet() {
+        assertThat(mongoTemplate.getDb().getName()).isEqualTo("trade-imports-plants-backend");
+    }
+
+    @Test
+    void registersNoMongoHealthCheck() {
+        assertThat(applicationContext.containsBean("mongoHealthContributor")).isFalse();
+        assertThat(applicationContext.containsBean("mongoHealthIndicator")).isFalse();
     }
 }
