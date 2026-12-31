@@ -65,8 +65,8 @@
 ## JSON serialisation
 
 - `spring.jackson.serialization.fail-on-empty-beans` is `false` because the `Notification` content sub-object has no fields until the plants data model is agreed, and Jackson refuses to serialise a bean with no properties by default. Remove the setting once `Notification` carries fields.
-- `spring.jackson.use-jackson2-defaults` keeps Jackson 2's reading and writing defaults for Boot's mapper: text after the JSON body is ignored, a missing primitive reads as its default, and properties keep their declared order. It turns off `detect-parameter-names`, which Spring Boot otherwise sets, so `application.yml` turns it back on. It also turns the empty-bean check back on, which is why `fail-on-empty-beans: false` stays.
-- Dates are written as ISO-8601 strings: Spring Boot turns Jackson's `WRITE_DATES_AS_TIMESTAMPS` off, and Jackson 3 has no such serialization feature to set. `NotificationIT` proves an `Instant` is written as text.
+- `spring.jackson.use-jackson2-defaults` keeps Jackson 2's reading and writing defaults for Boot's mapper: text after the JSON body is ignored (`NotificationIT` proves a save still succeeds), a missing primitive reads as its default, and properties keep their declared order. It turns off `detect-parameter-names`, which Spring Boot otherwise sets, so `application.yml` turns it back on. It also turns the empty-bean check back on, which is why `fail-on-empty-beans: false` stays.
+- Dates are written as ISO-8601 strings, Spring Boot's default, so the service sets nothing for them. In Jackson 3, `WRITE_DATES_AS_TIMESTAMPS` is a `DateTimeFeature`, which Boot sets as `spring.jackson.datatype.datetime.write-dates-as-timestamps`. The `spring.jackson.serialization.write-dates-as-timestamps` key does not bind, and the application will not start with it. `NotificationIT` proves an `Instant` is written as text.
 
 ## Error responses
 
