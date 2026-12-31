@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.defra.trade.imports.plants.testsupport.CapturedLogs.assertOneLine;
@@ -14,6 +15,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import uk.gov.defra.trade.imports.plants.audit.AuditRepository;
 import uk.gov.defra.trade.imports.plants.notification.NotificationAggregate;
 import uk.gov.defra.trade.imports.plants.filter.TraderOrganisationHeaderFilter;
+import uk.gov.defra.trade.imports.plants.testsupport.JsonBodies;
 import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSupport;
 import uk.gov.defra.trade.imports.plants.notification.NotificationDto;
 import uk.gov.defra.trade.imports.plants.notification.NotificationRepository;
@@ -85,6 +88,88 @@ class NotificationIT extends IntegrationBase {
             .andExpect(jsonPath("$.fulfilments[0].answers.fieldOne").value("VALUE_ONE"))
             .andExpect(jsonPath("$.fulfilments[0].answers.quantity").value(12))
             .andExpect(jsonPath("$.fulfilments[1].answers.portOfEntry").value("Dover"));
+    }
+
+    @Test
+    void post_shouldAnswerExactlyTheNotificationFields() throws Exception {
+        mockMvc.perform(post("/notifications")
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"notification": {"fulfilments": [{"obligationId": "transport", "answers": {"portOfEntry": "Dover"}}]}}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {
+                  "id": "5f0000000000000000000000",
+                  "referenceNumber": "GBN-HRP-26-ABC123",
+                  "organisationId": "5900002",
+                  "concurrencyToken": 0,
+                  "status": "DRAFT",
+                  "created": "2026-01-01T00:00:00Z",
+                  "updated": "2026-01-01T00:00:00Z",
+                  "submittedAt": null,
+                  "notification": {},
+                  "fulfilments": [{"obligationId": "transport", "answers": {"portOfEntry": "Dover"}}]
+                }
+                """, JsonBodies.strictExceptFieldsMatching(Map.of(
+                    "id", "[0-9a-f]{24}",
+                    "referenceNumber", ReferenceNumberGenerator.REFERENCE_NUMBER_PATTERN,
+                    "created", UTC_INSTANT,
+                    "updated", UTC_INSTANT))));
+    }
+
+    @Test
+    void list_shouldAnswerExactlyThePageAndRowFields() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID);
+        mockMvc.perform(post("/notifications/{referenceNumber}/submit", created.getReferenceNumber())
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/notifications")
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {
+                  "content": [
+                    {
+                      "referenceNumber": "%s",
+                      "concurrencyToken": 1,
+                      "status": "SUBMITTED",
+                      "created": "2026-01-01T00:00:00Z",
+                      "submittedAt": "2026-01-01T00:00:00Z"
+                    }
+                  ],
+                  "page": 1,
+                  "size": 25,
+                  "numberOfElements": 1,
+                  "totalElements": 1,
+                  "totalPages": 1
+                }
+                """.formatted(created.getReferenceNumber()), JsonBodies.strictExceptFieldsMatching(Map.of(
+                    "content[0].created", UTC_INSTANT,
+                    "content[0].submittedAt", UTC_INSTANT))));
+    }
+
+    @Test
+    void fulfilments_shouldAnswerExactlyTheFulfilmentViewFields() throws Exception {
+        NotificationAggregate created = createNewNotification(TRACE_ID, List.of(
+            new Document("obligationId", "transport").append("answers", new Document("portOfEntry", "Dover"))));
+
+        mockMvc.perform(get("/notifications/{referenceNumber}/fulfilments", created.getReferenceNumber())
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID))
+            .andExpect(status().isOk())
+            .andExpect(content().json("""
+                {
+                  "referenceNumber": "%s",
+                  "concurrencyToken": 0,
+                  "status": "DRAFT",
+                  "created": "2026-01-01T00:00:00Z",
+                  "submittedAt": null,
+                  "fulfilments": [{"obligationId": "transport", "answers": {"portOfEntry": "Dover"}}]
+                }
+                """.formatted(created.getReferenceNumber()),
+                JsonBodies.strictExceptFieldMatching("created", UTC_INSTANT)));
     }
 
     @Test
@@ -233,6 +318,17 @@ class NotificationIT extends IntegrationBase {
             .andExpect(jsonPath("$.title").value("Malformed Request"));
 
         assertThat(notificationRepository.count()).isZero();
+    }
+
+    @Test
+    void post_shouldIgnoreTextAfterTheJson() throws Exception {
+        mockMvc.perform(post("/notifications")
+                .header(TraderOrganisationHeaderFilter.ORGANISATION_ID_HEADER, ORGANISATION_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"notification\":{}} trailing text"))
+            .andExpect(status().isOk());
+
+        assertThat(notificationRepository.count()).isOne();
     }
 
     @Test
