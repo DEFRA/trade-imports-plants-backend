@@ -5,30 +5,31 @@ server:
 spring:
   application:
     name: trade-imports-plants-backend
+  mongodb:
+    uri: ${MONGO_URI:mongodb://localhost:27017/}
+    database: ${MONGO_DATABASE:trade-imports-plants-backend}
+    read-preference: ${MONGO_READ_PREFERENCE:primary}
+    write-concern: ${MONGO_WRITE_CONCERN:majority}
+    connection-pool:
+      min-size: ${MONGO_POOL_MIN_SIZE:10}
+      max-size: ${MONGO_POOL_MAX_SIZE:100}
+      max-wait-time-ms: ${MONGO_POOL_MAX_WAIT_TIME_MS:2000}
+      max-connection-idle-time-ms: ${MONGO_POOL_MAX_IDLE_TIME_MS:60000}
+    ssl:
+      enabled: true
   data:
     mongodb:
-      uri: ${MONGO_URI:mongodb://localhost:27017/}
-      database: ${MONGO_DATABASE:trade-imports-plants-backend}
       auto-index-creation: true
-      read-preference: ${MONGO_READ_PREFERENCE:primary}
-      write-concern: ${MONGO_WRITE_CONCERN:majority}
-      connection-pool:
-        min-size: ${MONGO_POOL_MIN_SIZE:10}
-        max-size: ${MONGO_POOL_MAX_SIZE:100}
-        max-wait-time-ms: ${MONGO_POOL_MAX_WAIT_TIME_MS:2000}
-        max-connection-idle-time-ms: ${MONGO_POOL_MAX_IDLE_TIME_MS:60000}
-      ssl:
-        enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
   jackson:
+    use-jackson2-defaults: true
+    mapper:
+      detect-parameter-names: true
     serialization:
       # Notification has no fields until the plants data model is agreed, and Jackson refuses a
       # bean with no properties by default. Remove this once Notification carries fields.
       fail-on-empty-beans: false
-      # Pinned to the Spring Boot default. Enabling it would serialise Instants as epoch numbers
-      # and LocalDates as [year, month, day] arrays, breaking the API contract silently.
-      write-dates-as-timestamps: false
 
 
 # CDP platform configuration
@@ -72,7 +73,7 @@ management:
     env:
       enabled: true
   health:
-    mongo:
+    mongodb:
       enabled: false
   metrics:
     enable:

@@ -22,7 +22,7 @@ import uk.gov.defra.trade.imports.plants.testsupport.TraderOrganisationTestSuppo
 @TestPropertySource(
     properties = {
         "notification.ttl.expiry.enabled=true",
-        "spring.data.mongodb.database=notification-expiry-it"
+        "spring.mongodb.database=notification-expiry-it"
     })
 class NotificationExpiryIT extends IntegrationBase {
 

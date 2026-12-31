@@ -19,7 +19,6 @@ management:
     health:
       show-details: when-authorized
 spring:
-  data:
-    mongodb:
-      ssl:
-        enabled: false
+  mongodb:
+    ssl:
+      enabled: false
