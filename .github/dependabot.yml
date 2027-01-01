@@ -93,9 +93,8 @@ updates:
 
       # A service overrides the Tomcat release the Spring Boot parent manages
       # to take security fixes before Boot does. Every Tomcat artifact is
-      # released together on one version, and Spring Boot 3.5 supports only
-      # Tomcat 10.1, so the override moves as one pull request and stays on
-      # 10.1.
+      # released together on one version, and Spring Boot 4.1 manages Tomcat
+      # 11.0, so the override moves as one pull request and stays on 11.0.
       tomcat:
         applies-to: version-updates
         patterns:
@@ -104,8 +103,8 @@ updates:
 
       # A service with Netty overrides the release the Spring Boot parent
       # manages to take security fixes before Boot does. Every Netty artifact
-      # is released together on one version, and Spring Boot 3.5 manages Netty
-      # 4.1, so the override moves as one pull request and stays on 4.1.
+      # is released together on one version, and Spring Boot 4.1 manages Netty
+      # 4.2, so the override moves as one pull request and stays on 4.2.
       netty:
         applies-to: version-updates
         patterns:
@@ -124,17 +123,17 @@ updates:
     # A set with a line stays on it: Dependabot proposes only that line's
     # releases, security fixes among them.
     ignore:
-      # tomcat stays on 10.1
+      # tomcat stays on 11.0
       - dependency-name: 'org.apache.tomcat.embed:*'
         versions:
-          - '[10.2,)'
+          - '[11.1,)'
       - dependency-name: 'org.apache.tomcat:*'
         versions:
-          - '[10.2,)'
-      # netty stays on 4.1
+          - '[11.1,)'
+      # netty stays on 4.2
       - dependency-name: 'io.netty:*'
         versions:
-          - '[4.2,)'
+          - '[4.3,)'
 
     # Wait 7 days after a release before proposing it, so a broken release is
     # usually withdrawn first.
