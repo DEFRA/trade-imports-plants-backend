@@ -121,7 +121,9 @@ updates:
           - '*'
 
     # A set with a line stays on it: Dependabot proposes only that line's
-    # releases, security fixes among them.
+    # releases, security fixes among them. A held package stays at its current
+    # version: Dependabot does not propose the versions it breaks, security
+    # fixes among them.
     ignore:
       # tomcat stays on 11.0
       - dependency-name: 'org.apache.tomcat.embed:*'
@@ -134,6 +136,20 @@ updates:
       - dependency-name: 'io.netty:*'
         versions:
           - '[4.3,)'
+      # held: org.springframework.boot:spring-boot-starter-parent, since 2027-01-02
+      # Spring Boot 4.2 brings Spring Web MVC 7.1, which no longer fills
+      # ProblemDetail.instance from the request URI, so every error response
+      # would drop its instance field. Keeping it needs each service to set
+      # instance itself, which is a runtime change for a person to decide
+      # Failing test: SonarCloud Scan / CDP SonarCloud coverage scan
+      # (animals-backend GlobalExceptionHandlerWebMvcTest: Expected instance
+      # but none found)
+      # Lift it with tim deps lift when a newer
+      # org.springframework.boot:spring-boot-starter-parent clears it.
+      # https://github.com/DEFRA/trade-imports-animals-backend/pull/184
+      - dependency-name: 'org.springframework.boot:spring-boot-starter-parent'
+        versions:
+          - '[4.2.0,4.3.0)'
 
     # Wait 7 days after a release before proposing it, so a broken release is
     # usually withdrawn first.
